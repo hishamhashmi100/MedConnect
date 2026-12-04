@@ -40,6 +40,7 @@ SMTP_PORT=587
 SMTP_USER=
 SMTP_PASSWORD=
 DEMO_MODE=true
+UPLOAD_DIR=uploads
 ```
 
 Then fill it in:
@@ -103,7 +104,8 @@ script only adds the demo data if it isn't there yet. Appointment dates are work
 run it, so run it again before a demo to get fresh upcoming appointments.
 
 It adds 12 approved doctors in Karachi (one or more for every specialty), 1 doctor waiting for
-approval, 3 patients and an admin.
+approval, 2 approved pharmacies with their medicines, 1 pharmacy waiting for approval, a few medicine
+orders at different stages, 3 patients and an admin. Ahmed Raza's cart already has a medicine in it.
 Every demo account uses the password `demo1234`:
 
 | Role | Email |
@@ -111,12 +113,31 @@ Every demo account uses the password `demo1234`:
 | Patient (Ahmed Raza) | ahmed.raza@example.com |
 | Doctor (Dr. Ayesha Siddiqui, approved) | ayesha.siddiqui@example.com |
 | Doctor (Dr. Mariam Akhtar, pending) | mariam.akhtar@example.com |
+| Pharmacy (Clifton Care Pharmacy, approved) | clifton.pharmacy@example.com |
+| Pharmacy (Gulshan Medicos, approved) | gulshan.pharmacy@example.com |
+| Pharmacy (Nazimabad Medical Store, pending) | nazimabad.pharmacy@example.com |
 | Admin | admin@example.com |
+
+Doctors and pharmacies log in on the Provider tab.
 
 Admin accounts are never created through the app; this script is the only way to get one.
 
 With `DEMO_MODE=true` (backend) and `VITE_DEMO_MODE=true` (frontend), the login and register pages show
 an "Explore the patient demo" link that logs straight in as Ahmed Raza.
+
+## 5. Tests
+
+The backend has automated tests for the pharmacy module (sign up, approval, catalogue, cart,
+checkout with prescriptions, order stages). They use their own database, `medconnect_test` (the
+name in `DATABASE_URL` with `_test` added), which they create if it is missing and empty before
+every test, so your development data is never touched. From the `backend` folder:
+
+```
+pip install pytest httpx
+python -m pytest
+```
+
+Set `TEST_DATABASE_URL` to use a different test database.
 
 ## Environment variables
 
@@ -129,7 +150,9 @@ an "Explore the patient demo" link that logs straight in as Ahmed Raza.
 | `backend/.env` | `SMTP_HOST`, `SMTP_PORT` | Mail server, `smtp.gmail.com` and `587` for Gmail |
 | `backend/.env` | `SMTP_USER`, `SMTP_PASSWORD` | Gmail address and app password used to send OTP emails |
 | `backend/.env` | `DEMO_MODE` | `true` turns on the one-click demo patient login |
+| `backend/.env` | `UPLOAD_DIR` | Folder for uploaded prescriptions (default `uploads`, inside `backend`) |
 | `frontend/.env` | `VITE_API_URL` | Base URL of the backend API |
 | `frontend/.env` | `VITE_DEMO_MODE` | `true` shows the "Explore the patient demo" link |
 
-`.env` files are never committed, because they hold passwords and secrets.
+`.env` files are never committed, because they hold passwords and secrets. The `backend/uploads`
+folder isn't committed either, since it holds patients' prescriptions.

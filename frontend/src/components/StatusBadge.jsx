@@ -1,4 +1,4 @@
-// One badge for doctor approval statuses and appointment statuses
+// One badge for approval statuses, appointment statuses and medicine order stages
 const STYLES = {
   pending: { label: 'Pending', className: 'bg-pending text-pending-text' },
   approved: { label: 'Approved', className: 'bg-mint text-primary-dark' },
@@ -9,6 +9,9 @@ const STYLES = {
   in_progress: { label: 'In progress', className: 'bg-mint text-primary-dark' },
   awaiting_completion: { label: 'Awaiting completion', className: 'bg-pending text-pending-text' },
   cancelled: { label: 'Cancelled', className: 'bg-red-50 text-red-700' },
+  preparing: { label: 'Preparing', className: 'bg-pending text-pending-text' },
+  out_for_delivery: { label: 'Out for Delivery', className: 'bg-sky-50 text-sky-800' },
+  delivered: { label: 'Delivered', className: 'bg-slate-100 text-slate-600' },
 }
 
 function StatusBadge({ status }) {

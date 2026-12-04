@@ -24,5 +24,13 @@ class Settings(BaseSettings):
     # Turns on the one-click "Explore the patient demo" login
     demo_mode: bool = False
 
+    # Where uploaded prescriptions are kept. Relative paths are inside the backend folder.
+    upload_dir: Path = Path("uploads")
+
+    @property
+    def upload_path(self):
+        base = ENV_FILE.parent
+        return self.upload_dir if self.upload_dir.is_absolute() else base / self.upload_dir
+
 
 settings = Settings()

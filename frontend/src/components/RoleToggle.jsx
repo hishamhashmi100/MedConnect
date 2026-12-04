@@ -1,7 +1,7 @@
-// Provider means doctor in this build
+// Providers are doctors and pharmacies; the sign up page asks which one
 const OPTIONS = [
   { value: 'patient', label: 'Patient' },
-  { value: 'doctor', label: 'Provider' },
+  { value: 'provider', label: 'Provider' },
 ]
 
 function RoleToggle({ value, onChange }) {

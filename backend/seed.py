@@ -13,7 +13,18 @@ from sqlalchemy import select
 
 from app.constants import DEMO_PATIENT_EMAIL
 from app.database import Base, SessionLocal, engine
-from app.models import Appointment, Availability, Clinic, DoctorProfile, User
+from app.models import (
+    Appointment,
+    Availability,
+    CartItem,
+    Clinic,
+    DoctorProfile,
+    Medicine,
+    Order,
+    OrderItem,
+    PharmacyProfile,
+    User,
+)
 from app.security import hash_password
 from app.slots import BOOKING_WINDOW_DAYS, add_minutes, blocks_at, day_slots, open_slots
 
@@ -251,6 +262,61 @@ PENDING_DOCTOR = {
 }
 
 
+# medicines is a list of (name, price in rupees, stock, needs a prescription)
+PHARMACIES = [
+    {
+        "owner": "Imran Sheikh",
+        "email": "clifton.pharmacy@example.com",
+        "name": "Clifton Care Pharmacy",
+        "license": "DSL-KHI-2021-0457",
+        "area": "Clifton",
+        "address": "Shop 4, Block 5, Clifton, Karachi",
+        "medicines": [
+            ("Panadol 500mg (10 tablets)", 35, 200, False),
+            ("Augmentin 625mg (6 tablets)", 520, 40, True),
+            ("Brufen 400mg (10 tablets)", 60, 120, False),
+            ("Risek 20mg (14 capsules)", 450, 30, True),
+            ("Gaviscon Liquid 120ml", 380, 25, False),
+            ("ORS sachet", 30, 300, False),
+            ("Ventolin Inhaler 100mcg", 650, 12, True),
+            ("Vitamin C 500mg (30 tablets)", 400, 50, False),
+            ("Concor 5mg (30 tablets)", 520, 20, True),
+            ("Flagyl 400mg (10 tablets)", 90, 60, True),
+            # Low stock, so the "Only 3 left in stock" message can be shown
+            ("Calpol Syrup 120ml", 140, 3, False),
+        ],
+    },
+    {
+        "owner": "Rabia Noor",
+        "email": "gulshan.pharmacy@example.com",
+        "name": "Gulshan Medicos",
+        "license": "DSL-KHI-2019-1123",
+        "area": "Gulshan-e-Iqbal",
+        "address": "Shop 12, Block 13-D, Gulshan-e-Iqbal, Karachi",
+        "medicines": [
+            ("Panadol 500mg (10 tablets)", 34, 150, False),
+            ("Glucophage 500mg (30 tablets)", 180, 45, True),
+            ("Ponstan 250mg (10 tablets)", 70, 90, False),
+            ("Disprin (10 tablets)", 30, 200, False),
+            ("Amoxil 500mg (12 capsules)", 260, 35, True),
+            ("Zyrtec 10mg (10 tablets)", 210, 40, False),
+            ("Calpol Syrup 120ml", 140, 25, False),
+        ],
+    },
+]
+
+# Waiting in the admin queue, so pharmacy approval can be shown too
+PENDING_PHARMACY = {
+    "owner": "Asif Javed",
+    "email": "nazimabad.pharmacy@example.com",
+    "name": "Nazimabad Medical Store",
+    "license": "DSL-KHI-2024-0789",
+    "area": "North Nazimabad",
+    "address": "Block F, North Nazimabad, Karachi",
+    "medicines": [],
+}
+
+
 def add_user(db, full_name, email, role):
     user = User(
         full_name=full_name,
@@ -297,6 +363,55 @@ def add_doctor(db, data, status, submitted_days_ago, reviewer=None):
     ]
     db.add(profile)
     return profile
+
+
+def add_pharmacy(db, data, status, submitted_days_ago, reviewer=None):
+    user = add_user(db, data["owner"], data["email"], "pharmacy")
+    submitted_at = datetime.now() - timedelta(days=submitted_days_ago)
+    profile = PharmacyProfile(
+        user=user,
+        pharmacy_name=data["name"],
+        license_number=data["license"],
+        city="Karachi",
+        area=data["area"],
+        address=data["address"],
+        approval_status=status,
+        submitted_at=submitted_at,
+        reviewer=reviewer,
+        reviewed_at=submitted_at + timedelta(days=1) if reviewer else None,
+    )
+    profile.medicines = [
+        Medicine(name=name, price=price, stock=stock, requires_prescription=rx)
+        for name, price, stock, rx in data["medicines"]
+    ]
+    db.add(profile)
+    return profile
+
+
+def add_order(db, patient, pharmacy, items, status, days_ago, street, area):
+    """items is a list of (medicine name, quantity)."""
+    by_name = {medicine.name: medicine for medicine in pharmacy.medicines}
+    lines = [
+        OrderItem(medicine=by_name[name], quantity=quantity, unit_price=by_name[name].price)
+        for name, quantity in items
+    ]
+    subtotal = sum(line.unit_price * line.quantity for line in lines)
+    db.add(
+        Order(
+            patient=patient,
+            pharmacy=pharmacy,
+            delivery_street=street,
+            delivery_area=area,
+            delivery_city="Karachi",
+            payment_method="cod",
+            subtotal=subtotal,
+            discount=0,
+            total=subtotal,
+            status=status,
+            created_at=datetime.now() - timedelta(days=days_ago, hours=2),
+            items=lines,
+        )
+    )
 
 
 class Booker:
@@ -400,12 +515,65 @@ def main():
         booker.past(sara, ayesha, 3)
         booker.upcoming(sara, ayesha, 1, place=1, patient_note="Second opinion on an ECG report")
 
+        clifton, gulshan = [
+            add_pharmacy(db, data, "approved", submitted_days_ago=15 - index, reviewer=admin)
+            for index, data in enumerate(PHARMACIES)
+        ]
+        add_pharmacy(db, PENDING_PHARMACY, "pending", submitted_days_ago=0)
+
+        ahmed_street = "House 12, Street 4, Block 7"
+        add_order(
+            db,
+            ahmed,
+            clifton,
+            [("Panadol 500mg (10 tablets)", 2), ("Gaviscon Liquid 120ml", 1)],
+            "delivered",
+            10,
+            ahmed_street,
+            "Gulshan-e-Iqbal",
+        )
+        add_order(
+            db,
+            ahmed,
+            gulshan,
+            [("Ponstan 250mg (10 tablets)", 1), ("Zyrtec 10mg (10 tablets)", 1)],
+            "out_for_delivery",
+            1,
+            ahmed_street,
+            "Gulshan-e-Iqbal",
+        )
+        add_order(
+            db,
+            sara,
+            clifton,
+            [("Brufen 400mg (10 tablets)", 1), ("ORS sachet", 5)],
+            "confirmed",
+            0,
+            "Flat 9, Rimpa Plaza, M.A. Jinnah Road",
+            "Saddar",
+        )
+        add_order(
+            db,
+            farhan,
+            clifton,
+            [("Vitamin C 500mg (30 tablets)", 1)],
+            "preparing",
+            0,
+            "Flat 5, Sea View Apartments",
+            "Clifton",
+        )
+        # Ahmed has something in his cart, so checkout can be shown straight away
+        cart_medicine = next(m for m in clifton.medicines if m.name.startswith("Panadol"))
+        db.add(CartItem(patient=ahmed, medicine=cart_medicine, quantity=2))
+
         db.commit()
 
     print("Demo data added. Every demo account uses the password:", DEMO_PASSWORD)
     print("  Patient:         ", DEMO_PATIENT_EMAIL)
     print("  Doctor:          ", DOCTORS[0]["email"])
     print("  Pending doctor:  ", PENDING_DOCTOR["email"])
+    print("  Pharmacy:        ", PHARMACIES[0]["email"])
+    print("  Pending pharmacy:", PENDING_PHARMACY["email"])
     print("  Admin:           ", ADMIN_EMAIL)
 
 

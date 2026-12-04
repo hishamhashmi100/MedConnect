@@ -41,5 +41,11 @@ DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday",
 
 SLOT_LENGTHS = [15, 20, 30, 45, 60]
 
+# A medicine order moves through these stages in order, one at a time
+ORDER_STAGES = ["confirmed", "preparing", "out_for_delivery", "delivered"]
+
+# Prescriptions: photos or PDFs up to 5 MB
+PRESCRIPTION_MAX_BYTES = 5 * 1024 * 1024
+
 # Used by seed.py and the "Explore the patient demo" link
 DEMO_PATIENT_EMAIL = "ahmed.raza@example.com"

@@ -7,15 +7,18 @@ import AuthLayout from '../../components/AuthLayout'
 import DemoLink from '../../components/DemoLink'
 import DoctorDetailsFields from '../../components/DoctorDetailsFields'
 import Field from '../../components/Field'
+import PharmacyDetailsFields from '../../components/PharmacyDetailsFields'
 import PrimaryButton from '../../components/PrimaryButton'
 import RoleToggle from '../../components/RoleToggle'
 import { doctorDetailsPayload, EMPTY_DOCTOR_DETAILS } from '../../utils/doctorDetails'
+import { EMPTY_PHARMACY_DETAILS, pharmacyDetailsPayload } from '../../utils/pharmacyDetails'
 import {
   checkConfirmPassword,
   checkEmail,
   checkFullName,
   checkNewPassword,
   doctorDetailsErrors,
+  pharmacyDetailsErrors,
   useFieldErrors,
 } from '../../utils/validation'
 
@@ -31,12 +34,33 @@ const ROLE_TEXT = {
       'Give your PMDC details so our admin team can verify you. After you confirm your email you add your clinics, fees and weekly hours.',
     nameHint: 'Your name as it appears on your PMDC certificate.',
   },
+  pharmacy: {
+    eyebrow: 'Pharmacy sign up',
+    subtitle:
+      'Give your drug sale licence details so our admin team can verify your pharmacy. Once approved you can list medicines and receive orders.',
+    nameHint: 'Name of the pharmacist or owner in charge.',
+  },
+}
+
+const PROVIDER_TYPES = [
+  { value: 'doctor', label: 'Doctor' },
+  { value: 'pharmacy', label: 'Pharmacy' },
+]
+
+// Which tab and provider type a link like /register?as=pharmacy opens on
+function startFromUrl(value) {
+  if (value === 'doctor' || value === 'pharmacy') return ['provider', value]
+  if (value === 'provider') return ['provider', 'doctor']
+  return ['patient', 'doctor']
 }
 
 function Register() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const [role, setRole] = useState(searchParams.get('as') === 'doctor' ? 'doctor' : 'patient')
+  const [start] = useState(() => startFromUrl(searchParams.get('as')))
+  const [portal, setPortal] = useState(start[0])
+  const [providerType, setProviderType] = useState(start[1])
+  const role = portal === 'patient' ? 'patient' : providerType
   const [account, setAccount] = useState({
     fullName: '',
     email: '',
@@ -44,6 +68,7 @@ function Register() {
     confirmPassword: '',
   })
   const [details, setDetails] = useState(EMPTY_DOCTOR_DETAILS)
+  const [pharmacy, setPharmacy] = useState(EMPTY_PHARMACY_DETAILS)
   const [specialties, setSpecialties] = useState([])
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -61,6 +86,7 @@ function Register() {
     password: checkNewPassword(account.password),
     confirmPassword: checkConfirmPassword(account.confirmPassword, account.password),
     ...(role === 'doctor' ? doctorDetailsErrors(details) : {}),
+    ...(role === 'pharmacy' ? pharmacyDetailsErrors(pharmacy) : {}),
   }
   const { show, touch, checkAll } = useFieldErrors(errors)
 
@@ -70,6 +96,10 @@ function Register() {
 
   function updateDetails(field, value) {
     setDetails((current) => ({ ...current, [field]: value }))
+  }
+
+  function updatePharmacy(field, value) {
+    setPharmacy((current) => ({ ...current, [field]: value }))
   }
 
   async function handleSubmit(event) {
@@ -89,6 +119,7 @@ function Register() {
         password: account.password,
         role,
         doctor_profile: role === 'doctor' ? doctorDetailsPayload(details) : null,
+        pharmacy_profile: role === 'pharmacy' ? pharmacyDetailsPayload(pharmacy) : null,
       })
       navigate(`/verify-otp?email=${encodeURIComponent(email)}`)
     } catch (err) {
@@ -104,8 +135,31 @@ function Register() {
       <AuthHeading eyebrow={text.eyebrow} title="Join MedConnect PK" subtitle={text.subtitle} />
 
       <div className="mt-8">
-        <RoleToggle value={role} onChange={setRole} />
+        <RoleToggle value={portal} onChange={setPortal} />
       </div>
+
+      {portal === 'provider' && (
+        <div className="mt-5">
+          <p className="mb-2 text-sm font-semibold text-primary-dark">I am registering a</p>
+          <div className="grid grid-cols-2 gap-3">
+            {PROVIDER_TYPES.map((type) => (
+              <button
+                key={type.value}
+                type="button"
+                onClick={() => setProviderType(type.value)}
+                aria-pressed={providerType === type.value}
+                className={`rounded-2xl border px-4 py-3 font-semibold transition ${
+                  providerType === type.value
+                    ? 'border-primary bg-mint text-primary-dark'
+                    : 'border-slate-200 bg-white text-slate-500 hover:border-primary/40'
+                }`}
+              >
+                {type.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} noValidate className="mt-7 space-y-4">
         <Field
@@ -163,6 +217,23 @@ function Register() {
               show={show}
               touch={touch}
               specialties={specialties}
+            />
+          </div>
+        )}
+
+        {role === 'pharmacy' && (
+          <div className="space-y-4 border-t border-slate-200 pt-6">
+            <div>
+              <p className="text-lg font-bold text-primary-dark">Pharmacy details</p>
+              <p className="text-sm text-slate-500">
+                Patients see your pharmacy once the admin team approves it.
+              </p>
+            </div>
+            <PharmacyDetailsFields
+              form={pharmacy}
+              update={updatePharmacy}
+              show={show}
+              touch={touch}
             />
           </div>
         )}

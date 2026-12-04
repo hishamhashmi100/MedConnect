@@ -12,8 +12,9 @@ from app.config import settings
 from app.constants import DEMO_PATIENT_EMAIL
 from app.database import get_db
 from app.email_utils import send_otp_email
-from app.models import DoctorProfile, OtpCode, User
+from app.models import DoctorProfile, OtpCode, PharmacyProfile, User
 from app.routers.doctor import claim_pmdc
+from app.routers.pharmacy import claim_license
 from app.schemas import (
     AuthOut,
     ForgotPasswordIn,
@@ -130,6 +131,8 @@ def register(data: RegisterIn, db: Session = Depends(get_db)):
         )
     if data.doctor_profile:
         claim_pmdc(db, data.doctor_profile.pmdc_number, user)
+    if data.pharmacy_profile:
+        claim_license(db, data.pharmacy_profile.license_number, user)
 
     # A sign up that was never verified is simply replaced, so a typo or a lost code
     # doesn't lock the email address
@@ -148,6 +151,15 @@ def register(data: RegisterIn, db: Session = Depends(get_db)):
         db.add(profile)
     elif user.doctor_profile:
         db.delete(user.doctor_profile)
+
+    if data.pharmacy_profile:
+        pharmacy = user.pharmacy_profile or PharmacyProfile(user=user)
+        for field, value in data.pharmacy_profile.model_dump().items():
+            setattr(pharmacy, field, value)
+        pharmacy.submitted_at = datetime.now()
+        db.add(pharmacy)
+    elif user.pharmacy_profile:
+        db.delete(user.pharmacy_profile)
 
     send_new_otp(db, data.email, "verify")
     return {"message": "We sent a 6-digit code to your email"}
@@ -188,10 +200,11 @@ def login(data: LoginIn, db: Session = Depends(get_db)):
     if not check_password(data.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Incorrect password. Please try again")
 
-    # Patients log in on the Patient tab and doctors on the Provider tab. Admins have no
-    # tab of their own, so they can use either.
-    if user.role != "admin" and user.role != data.role:
-        tab = "Provider" if user.role == "doctor" else "Patient"
+    # Patients log in on the Patient tab and doctors and pharmacies on the Provider tab.
+    # Admins have no tab of their own, so they can use either.
+    is_patient = user.role == "patient"
+    if user.role != "admin" and is_patient != (data.role == "patient"):
+        tab = "Patient" if is_patient else "Provider"
         raise HTTPException(
             status_code=403,
             detail=f"This account is registered as a {user.role}. "

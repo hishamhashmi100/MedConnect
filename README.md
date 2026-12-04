@@ -7,18 +7,19 @@ final year project for BS Computer Science at SZABIST Karachi.
 Team: Syed Hisham Ali Hashmi and Muhammad Mustafa Giani.
 Supervisor: Dr. Husnain Mansoor.
 
-## What this build includes (FYP-I, mid evaluation)
+## What this build includes (FYP-I)
 
-- **Sign up and log in** for patients and doctors, with a 6-digit email code (OTP) to verify the
-  email address and to reset a forgotten password. Patients log in on the Patient tab and doctors on
-  the Provider tab. "Remember me" keeps you logged in.
+- **Sign up and log in** for patients, doctors and pharmacies, with a 6-digit email code (OTP) to
+  verify the email address and to reset a forgotten password. Patients log in on the Patient tab;
+  doctors and pharmacies on the Provider tab. "Remember me" keeps you logged in.
 - **Doctor onboarding:** doctors give their specialty, PMDC number and experience on the sign up form.
   After verifying their email they add each clinic or hospital they work at (name, area, address and
   the fee there) and can turn on home visits with their own fee. Then they set an appointment length
   and weekly hours, where each time block is at one of their clinics or for home visits. Changing the
   PMDC number or specialty sends the profile back for review.
-- **Admin approval:** an admin reviews each doctor and approves or rejects them with a reason. Only
-  approved doctors are visible to patients. The admin page also shows live platform counts.
+- **Admin approval:** an admin reviews each doctor and pharmacy and approves or rejects them with a
+  reason. Only approved providers are visible to patients. The admin page also shows live platform
+  counts, including medicine orders this month.
 - **Doctor search:** filter by specialty, symptom and consultation type, search by name, clinic or area, and sort
   by earliest available slot, fee or experience. Each doctor shows their next open slot.
 - **Booking:** pick a clinic (or a home visit), then a day in the next 14 days and an open slot there.
@@ -30,10 +31,20 @@ Supervisor: Dr. Husnain Mansoor.
 - **Doctor dashboard:** today's, this week's and upcoming counts, the appointment list, marking
   visits as completed, and cancelling a booking with a reason the patient can see. Saving new weekly
   hours lists any bookings that fall outside them.
+- **Pharmacies:** a pharmacy signs up with its name, drug sale licence number and address, and once
+  approved lists medicines with price, stock and whether a prescription is needed. It can change
+  prices and stock, hide medicines, and sees what is running low.
+- **Medicine orders:** patients search medicines from approved pharmacies, fill a cart (from one
+  pharmacy at a time, saved to their account) and check out with a delivery address, cash on
+  delivery. Medicines that need a prescription need an uploaded JPG, PNG or PDF (up to 5 MB), which
+  only the patient and that pharmacy can open. Stock is checked again and reduced when the order is
+  placed, and each item keeps the price it was ordered at.
+- **Order tracking:** the pharmacy moves each order from Confirmed to Preparing, Out for Delivery
+  and Delivered, one stage at a time, and the patient sees the progress on My Orders.
 - **Form checks:** every form checks its fields as you fill it in and shows the problem under the field.
 
-Pharmacy orders (cash on delivery) come next in FYP-I. Equipment rental, caretakers, the AI health
-assistant, health records, reminders and promo codes are planned for FYP-II. The database already has
+Equipment rental, caretakers, the AI health assistant, health records, reminders and promo codes
+are planned for FYP-II. The database already has
 all 22 tables from our ERD; the tables for these later features are created empty.
 
 ## Tech stack
@@ -54,14 +65,17 @@ backend/
     security.py      passwords, tokens, role checks
     slots.py         turns weekly hours into bookable slots
     constants.py     specialties, symptoms, cities
-    routers/         auth, meta, doctor, doctors, appointments, admin
+    prescriptions.py checks, stores and serves uploaded prescriptions
+    routers/         auth, meta, doctor, doctors, appointments, admin,
+                     pharmacy, medicines, cart, orders
   seed.py            demo data
+  tests/             automated API tests (pytest)
 frontend/
   src/
     api/client.js    Axios setup
     context/         logged-in user
     components/      shared UI pieces
-    pages/           auth, patient, doctor and admin pages
+    pages/           auth, patient, doctor, pharmacy and admin pages
 design/              screen designs
 ```
 

@@ -1,6 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, CalendarCheck, Clock, ShieldCheck, Stethoscope } from 'lucide-react'
+import {
+  ArrowRight,
+  CalendarCheck,
+  Clock,
+  Package,
+  Pill,
+  ShieldCheck,
+  Stethoscope,
+} from 'lucide-react'
 import client, { getErrorMessage } from '../../api/client'
 import Alert from '../../components/Alert'
 import AppointmentRow from '../../components/AppointmentRow'
@@ -149,6 +157,13 @@ function Home() {
               : `${upcoming.length} upcoming ${upcoming.length === 1 ? 'visit' : 'visits'}`
           }
         />
+        <ServiceCard
+          to="/medicines"
+          icon={Pill}
+          title="Order Medicines"
+          text="Cash on delivery"
+        />
+        <ServiceCard to="/orders" icon={Package} title="My Orders" text="Track your deliveries" />
       </div>
 
       {error && <Alert>{error}</Alert>}

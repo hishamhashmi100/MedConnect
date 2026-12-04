@@ -12,6 +12,7 @@ export const DAY_NAMES = [
 // Where each role lands after logging in
 export function homePathFor(role) {
   if (role === 'doctor') return '/doctor'
+  if (role === 'pharmacy') return '/pharmacy'
   if (role === 'admin') return '/admin'
   return '/'
 }
@@ -171,4 +172,35 @@ export function formatTimeUntil(target, now) {
 
 export function formatFee(amount) {
   return `Rs. ${amount.toLocaleString('en-PK')}`
+}
+
+// A medicine order moves through these stages in order (the same list as the backend)
+export const ORDER_STAGES = [
+  { value: 'confirmed', label: 'Confirmed' },
+  { value: 'preparing', label: 'Preparing' },
+  { value: 'out_for_delivery', label: 'Out for Delivery' },
+  { value: 'delivered', label: 'Delivered' },
+]
+
+export function stageIndex(status) {
+  return ORDER_STAGES.findIndex((stage) => stage.value === status)
+}
+
+// The stage after this one, or null once delivered
+export function nextStage(status) {
+  return ORDER_STAGES[stageIndex(status) + 1] ?? null
+}
+
+// "2026-12-04T15:20:00" becomes "4 Dec, 3:20 PM"
+export function formatDateTime(value) {
+  return `${formatShortDate(value)}, ${formatTime(value.slice(11, 16))}`
+}
+
+export function orderAddress(order) {
+  return `${order.delivery_street}, ${order.delivery_area}, ${order.delivery_city}`
+}
+
+export function itemCount(items) {
+  const count = items.reduce((total, item) => total + item.quantity, 0)
+  return `${count} ${count === 1 ? 'item' : 'items'}`
 }

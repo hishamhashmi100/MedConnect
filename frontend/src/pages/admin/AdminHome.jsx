@@ -3,6 +3,7 @@ import { ShieldCheck } from 'lucide-react'
 import client, { getErrorMessage } from '../../api/client'
 import Alert from '../../components/Alert'
 import PageHeading from '../../components/PageHeading'
+import PharmacyApprovalRows from '../../components/PharmacyApprovalRows'
 import ReasonDialog from '../../components/ReasonDialog'
 import StatCard from '../../components/StatCard'
 import StatusBadge from '../../components/StatusBadge'
@@ -14,11 +15,22 @@ const TABS = [
   { value: 'rejected', label: 'Rejected' },
 ]
 
+// Each provider type has its own queue; value is also the API path
+const KINDS = [
+  { value: 'doctors', label: 'Doctors', pendingKey: 'pending_doctors' },
+  { value: 'pharmacies', label: 'Pharmacies', pendingKey: 'pending_pharmacies' },
+]
+
+function countText(count, word, plural = `${word}s`) {
+  return `${count} ${count === 1 ? word : plural}`
+}
+
 function AdminHome() {
   const [stats, setStats] = useState(null)
+  const [kind, setKind] = useState('doctors')
   const [tab, setTab] = useState('pending')
-  const [doctors, setDoctors] = useState([])
-  const [loadingDoctors, setLoadingDoctors] = useState(true)
+  const [providers, setProviders] = useState([])
+  const [loadingProviders, setLoadingProviders] = useState(true)
   const [rejecting, setRejecting] = useState(null)
   const [busyId, setBusyId] = useState(null)
   const [error, setError] = useState('')
@@ -31,34 +43,36 @@ function AdminHome() {
       .catch((err) => setError(getErrorMessage(err)))
   }
 
-  function loadDoctors(status) {
+  function loadProviders(providerKind, status) {
     client
-      .get('/admin/doctors', { params: { status } })
-      .then((response) => setDoctors(response.data))
+      .get(`/admin/${providerKind}`, { params: { status } })
+      .then((response) => setProviders(response.data))
       .catch((err) => setError(getErrorMessage(err)))
-      .finally(() => setLoadingDoctors(false))
+      .finally(() => setLoadingProviders(false))
   }
 
   useEffect(loadStats, [])
-  useEffect(() => loadDoctors(tab), [tab])
+  useEffect(() => loadProviders(kind, tab), [kind, tab])
 
-  function changeTab(value) {
-    if (value === tab) return
-    setLoadingDoctors(true)
-    setTab(value)
+  function changeQueue(nextKind, nextTab) {
+    if (nextKind === kind && nextTab === tab) return
+    setLoadingProviders(true)
+    setProviders([])
+    setKind(nextKind)
+    setTab(nextTab)
   }
 
-  // After a decision the doctor leaves this tab and the counts change
+  // After a decision the provider leaves this tab and the counts change
   function refresh() {
     loadStats()
-    loadDoctors(tab)
+    loadProviders(kind, tab)
   }
 
-  async function approve(doctor) {
+  async function approve(provider) {
     setError('')
-    setBusyId(doctor.id)
+    setBusyId(provider.id)
     try {
-      await client.post(`/admin/doctors/${doctor.id}/approve`)
+      await client.post(`/admin/${kind}/${provider.id}/approve`)
       refresh()
     } catch (err) {
       setError(getErrorMessage(err))
@@ -67,10 +81,14 @@ function AdminHome() {
     }
   }
 
+  // Opens whichever queue has someone waiting, doctors first
   function reviewPending() {
-    changeTab('pending')
+    const waiting = stats && stats.pending_doctors === 0 && stats.pending_pharmacies > 0
+    changeQueue(waiting ? 'pharmacies' : 'doctors', 'pending')
     queueRef.current.scrollIntoView({ behavior: 'smooth' })
   }
+
+  const isDoctors = kind === 'doctors'
 
   return (
     <div className="space-y-8">
@@ -92,7 +110,7 @@ function AdminHome() {
       {error && <Alert>{error}</Alert>}
 
       {stats && (
-        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           <StatCard
             label="Patients"
             value={stats.patients}
@@ -103,10 +121,15 @@ function AdminHome() {
             value={stats.appointments_this_month}
             note="This month"
           />
+          <StatCard label="Medicine orders" value={stats.orders_this_month} note="This month" />
           <StatCard
-            label="Approved doctors"
-            value={stats.approved_doctors}
-            note="Visible to patients"
+            label="Approved providers"
+            value={stats.approved_doctors + stats.approved_pharmacies}
+            note={`${countText(stats.approved_doctors, 'doctor')}, ${countText(
+              stats.approved_pharmacies,
+              'pharmacy',
+              'pharmacies',
+            )}`}
           />
           <StatCard
             label="Pending approvals"
@@ -126,7 +149,7 @@ function AdminHome() {
               Manual review queue
             </p>
             <h2 className="mt-2 text-3xl font-bold tracking-tight text-primary-dark">
-              Doctor approvals
+              Provider approvals
             </h2>
           </div>
           <div className="flex rounded-full bg-mint p-1.5">
@@ -134,7 +157,7 @@ function AdminHome() {
               <button
                 key={item.value}
                 type="button"
-                onClick={() => changeTab(item.value)}
+                onClick={() => changeQueue(kind, item.value)}
                 className={`rounded-full px-5 py-2.5 font-semibold transition ${
                   tab === item.value
                     ? 'bg-white text-primary-dark shadow-sm'
@@ -147,6 +170,32 @@ function AdminHome() {
           </div>
         </div>
 
+        <div className="mt-6 flex flex-wrap gap-3">
+          {KINDS.map((item) => {
+            const pending = stats?.[item.pendingKey] ?? 0
+            return (
+              <button
+                key={item.value}
+                type="button"
+                onClick={() => changeQueue(item.value, tab)}
+                aria-pressed={kind === item.value}
+                className={`rounded-2xl border px-5 py-2.5 font-semibold transition ${
+                  kind === item.value
+                    ? 'border-primary bg-mint text-primary-dark'
+                    : 'border-slate-200 text-slate-500 hover:border-primary/40'
+                }`}
+              >
+                {item.label}
+                {pending > 0 && (
+                  <span className="ml-2 rounded-full bg-pending px-2 py-0.5 text-sm text-pending-text">
+                    {pending} pending
+                  </span>
+                )}
+              </button>
+            )
+          })}
+        </div>
+
         <p className="mt-6 flex items-center gap-3 rounded-2xl bg-mint/70 px-5 py-4 text-primary-dark">
           <ShieldCheck size={20} className="shrink-0" />
           Approval is a manual review decision by the MedConnect PK admin team.
@@ -156,23 +205,34 @@ function AdminHome() {
           <table className="w-full min-w-[56rem] text-left">
             <thead>
               <tr className="border-b border-slate-200 text-sm tracking-wider text-slate-500 uppercase">
-                <th className="py-4 pr-4 font-medium">Doctor</th>
-                <th className="py-4 pr-4 font-medium">Specialty</th>
-                <th className="py-4 pr-4 font-medium">PMDC Reg. No.</th>
+                <th className="py-4 pr-4 font-medium">{isDoctors ? 'Doctor' : 'Pharmacy'}</th>
+                <th className="py-4 pr-4 font-medium">{isDoctors ? 'Specialty' : 'Location'}</th>
+                <th className="py-4 pr-4 font-medium">
+                  {isDoctors ? 'PMDC Reg. No.' : 'Licence No.'}
+                </th>
                 <th className="py-4 pr-4 font-medium">Submitted</th>
                 <th className="py-4 pr-4 font-medium">Status</th>
                 <th className="py-4 font-medium">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {!loadingDoctors && doctors.length === 0 && (
+              {!loadingProviders && providers.length === 0 && (
                 <tr>
                   <td colSpan={6} className="py-10 text-center text-slate-500">
-                    No {tab} doctors right now.
+                    No {tab} {kind} right now.
                   </td>
                 </tr>
               )}
-              {doctors.map((doctor) => (
+              {!isDoctors && (
+                <PharmacyApprovalRows
+                  pharmacies={providers}
+                  busyId={busyId}
+                  onApprove={approve}
+                  onReject={setRejecting}
+                />
+              )}
+              {isDoctors &&
+                providers.map((doctor) => (
                 <tr key={doctor.id} className="align-top">
                   <td className="py-5 pr-4">
                     <p className="font-semibold text-slate-800">{doctorName(doctor.full_name)}</p>
@@ -247,7 +307,31 @@ function AdminHome() {
         </div>
       </section>
 
-      {rejecting && (
+      {rejecting && !isDoctors && (
+        <ReasonDialog
+          title={`Reject ${rejecting.pharmacy_name}`}
+          message="The pharmacy sees this reason and can fix its details and submit them again."
+          warning={
+            rejecting.approval_status === 'approved'
+              ? `Its medicines leave the catalogue straight away.${
+                  rejecting.open_orders > 0
+                    ? ` ${countText(rejecting.open_orders, 'open order')} stay with the pharmacy so the patients still receive them.`
+                    : ''
+                }`
+              : ''
+          }
+          placeholder="For example: Drug sale licence could not be verified"
+          confirmLabel="Reject pharmacy"
+          onSubmit={async (reason) => {
+            await client.post(`/admin/pharmacies/${rejecting.id}/reject`, { reason })
+            setRejecting(null)
+            refresh()
+          }}
+          onCancel={() => setRejecting(null)}
+        />
+      )}
+
+      {rejecting && isDoctors && (
         <ReasonDialog
           title={`Reject ${doctorName(rejecting.full_name)}`}
           message="The doctor sees this reason and can fix their profile and submit it again."

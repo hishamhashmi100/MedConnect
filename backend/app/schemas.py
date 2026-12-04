@@ -60,8 +60,8 @@ class ResendOtpIn(BaseModel):
 class LoginIn(BaseModel):
     email: Email
     password: Annotated[str, Field(max_length=72)]
-    # The tab chosen on the login page: Patient or Provider (doctor)
-    role: Literal["patient", "doctor"]
+    # The tab chosen on the login page: Patient, or Provider for doctors and pharmacies
+    role: Literal["patient", "provider"]
 
 
 class ForgotPasswordIn(BaseModel):
@@ -166,6 +166,26 @@ class ClinicCardOut(ClinicOut):
     days: list[int]
 
 
+class PharmacyProfileIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    pharmacy_name: str = Field(min_length=3, max_length=150)
+    license_number: str = Field(max_length=50)
+    area: str = Field(min_length=3, max_length=100)
+    address: str = Field(min_length=10, max_length=255)
+
+    @field_validator("license_number")
+    @classmethod
+    def check_license(cls, value):
+        # Licence numbers differ by district, so only the characters and length are checked
+        value = " ".join(value.upper().split())
+        if not re.fullmatch(r"[A-Z0-9][A-Z0-9 /-]{3,49}", value):
+            raise ValueError(
+                "Licence number can only contain letters, numbers, dashes and slashes"
+            )
+        return value
+
+
 class RegisterIn(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
@@ -173,16 +193,22 @@ class RegisterIn(BaseModel):
     email: Email
     password: Password
     # Admin accounts are only created by seed.py, never through sign up
-    role: Literal["patient", "doctor"]
-    # Doctors send their professional details with the sign up, so the admin can check them
+    role: Literal["patient", "doctor", "pharmacy"]
+    # Providers send their professional details with the sign up, so the admin can check them
     doctor_profile: DoctorProfileIn | None = None
+    pharmacy_profile: PharmacyProfileIn | None = None
 
     @model_validator(mode="after")
-    def check_doctor_profile(self):
+    def check_profiles(self):
         if self.role == "doctor" and self.doctor_profile is None:
             raise ValueError("Please fill in your professional details")
-        if self.role == "patient":
+        if self.role == "pharmacy" and self.pharmacy_profile is None:
+            raise ValueError("Please fill in your pharmacy details")
+        # Only the profile for the chosen role is kept
+        if self.role != "doctor":
             self.doctor_profile = None
+        if self.role != "pharmacy":
+            self.pharmacy_profile = None
         return self
 
 
@@ -328,7 +354,11 @@ class AdminStatsOut(BaseModel):
     patients: int
     new_patients_this_month: int
     appointments_this_month: int
+    orders_this_month: int
     approved_doctors: int
+    approved_pharmacies: int
+    pending_doctors: int
+    pending_pharmacies: int
     pending_approvals: int
 
 
@@ -361,3 +391,155 @@ class AvailabilitySaveOut(BaseModel):
     # Upcoming bookings that no longer fall inside the new hours; they stay booked
     # until the doctor keeps or cancels them
     outside_hours: list[DoctorAppointmentOut]
+
+
+# ---- Pharmacy ----
+
+
+class PharmacyProfileOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    pharmacy_name: str
+    license_number: str
+    city: str
+    area: str
+    address: str
+    approval_status: str
+    rejection_reason: str | None
+    submitted_at: datetime
+
+
+class AdminPharmacyOut(PharmacyProfileOut):
+    full_name: str
+    email: str
+    reviewed_by_name: str | None
+    reviewed_at: datetime | None
+    # Lets the admin see what a decision affects
+    active_medicines: int
+    open_orders: int
+
+
+# Prices are whole rupees
+Price = Annotated[int, Field(ge=1, le=100000)]
+Stock = Annotated[int, Field(ge=0, le=100000)]
+
+
+class MedicineIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    name: str = Field(min_length=2, max_length=150)
+    price: Price
+    stock: Stock
+    requires_prescription: bool
+
+
+# Every field is optional, so the pharmacy can change just the price or just the stock
+class MedicineUpdateIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    name: str | None = Field(default=None, min_length=2, max_length=150)
+    price: Price | None = None
+    stock: Stock | None = None
+    requires_prescription: bool | None = None
+    is_active: bool | None = None
+
+
+class MedicineOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    price: int
+    stock: int
+    requires_prescription: bool
+    is_active: bool
+
+
+# The pharmacy as patients see it next to a medicine or an order
+class PharmacyBriefOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    pharmacy_name: str
+    area: str
+    address: str
+
+
+class CatalogueMedicineOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    price: int
+    stock: int
+    requires_prescription: bool
+    pharmacy: PharmacyBriefOut
+
+
+class CartItemIn(BaseModel):
+    medicine_id: int
+    quantity: int = Field(default=1, ge=1, le=100)
+    # Set after the patient agrees to empty a cart that holds another pharmacy's medicines
+    replace_cart: bool = False
+
+
+class CartQuantityIn(BaseModel):
+    quantity: int = Field(ge=1, le=100)
+
+
+class CartItemOut(BaseModel):
+    medicine: CatalogueMedicineOut
+    quantity: int
+    # Why this line can't be ordered as it is, for example "Only 3 left in stock"
+    problem: str | None
+
+
+class CartOut(BaseModel):
+    items: list[CartItemOut]
+    pharmacy: PharmacyBriefOut | None
+    subtotal: int
+    # Names of the medicines in the cart that need a prescription
+    needs_prescription: list[str]
+    can_checkout: bool
+
+
+class OrderItemOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    medicine_name: str
+    quantity: int
+    unit_price: int
+
+
+class OrderOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    items: list[OrderItemOut]
+    delivery_street: str
+    delivery_area: str
+    delivery_city: str
+    payment_method: str
+    subtotal: int
+    discount: int
+    total: int
+    status: str
+    created_at: datetime
+    has_prescription: bool
+
+
+# The patient's view: which pharmacy the order is from
+class PatientOrderOut(OrderOut):
+    pharmacy: PharmacyBriefOut
+
+
+# The pharmacy's view: who ordered
+class PharmacyOrderOut(OrderOut):
+    patient: AppointmentPatientOut
+
+
+class OrderStatusIn(BaseModel):
+    # An order is created as confirmed, so it can only move to the later stages
+    status: Literal["preparing", "out_for_delivery", "delivered"]

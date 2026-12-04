@@ -13,8 +13,8 @@ import { useAuth } from '../../context/AuthContext'
 import { homePathFor } from '../../utils/format'
 import { checkEmail, checkRequired, useFieldErrors } from '../../utils/validation'
 
-// Patients log in on the Patient tab and doctors on the Provider tab; the server refuses an
-// account on the wrong tab. Admins can use either, and land on the page for the role the
+// Patients log in on the Patient tab, and doctors and pharmacies on the Provider tab; the server
+// refuses an account on the wrong tab. Admins can use either, and land on the page for the role the
 // server returns.
 const PORTAL_TEXT = {
   patient: {
@@ -23,11 +23,11 @@ const PORTAL_TEXT = {
     registerLabel: 'Register as Patient',
     registerPath: '/register',
   },
-  doctor: {
+  provider: {
     eyebrow: 'Secure provider portal',
-    subtitle: 'Manage your profile, availability and appointments.',
+    subtitle: 'Doctors manage appointments; pharmacies manage medicines and orders.',
     registerLabel: 'Register as Provider',
-    registerPath: '/register?as=doctor',
+    registerPath: '/register?as=provider',
   },
 }
 

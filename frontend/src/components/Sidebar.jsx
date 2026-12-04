@@ -8,6 +8,7 @@ import NAV_ITEMS from './navItems'
 const ROLE_LABELS = {
   patient: 'Patient account',
   doctor: 'Doctor account',
+  pharmacy: 'Pharmacy account',
   admin: 'Admin account',
 }
 

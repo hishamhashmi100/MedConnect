@@ -7,7 +7,18 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import Base, engine, get_db
-from app.routers import admin, appointments, auth, doctor, doctors, meta
+from app.routers import (
+    admin,
+    appointments,
+    auth,
+    cart,
+    doctor,
+    doctors,
+    medicines,
+    meta,
+    orders,
+    pharmacy,
+)
 
 
 @asynccontextmanager
@@ -32,6 +43,10 @@ app.include_router(doctor.router)
 app.include_router(doctors.router)
 app.include_router(appointments.router)
 app.include_router(admin.router)
+app.include_router(pharmacy.router)
+app.include_router(medicines.router)
+app.include_router(cart.router)
+app.include_router(orders.router)
 
 
 @app.get("/api/health")

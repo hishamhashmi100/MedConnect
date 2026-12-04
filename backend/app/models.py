@@ -38,6 +38,10 @@ class User(Base):
     doctor_profile: Mapped["DoctorProfile | None"] = relationship(
         back_populates="user", foreign_keys="DoctorProfile.user_id"
     )
+    # One-to-one: only users with the pharmacy role have a profile
+    pharmacy_profile: Mapped["PharmacyProfile | None"] = relationship(
+        back_populates="user", foreign_keys="PharmacyProfile.user_id"
+    )
     # One-to-many: a patient has many appointments
     appointments: Mapped[list["Appointment"]] = relationship(back_populates="patient")
 
@@ -248,7 +252,7 @@ class PharmacyProfile(Base):
     pharmacy_name: Mapped[str] = mapped_column(String(150), nullable=False)
     # Drug sale licence, checked by the admin
     license_number: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
-    city: Mapped[str] = mapped_column(String(50), nullable=False)
+    city: Mapped[str] = mapped_column(String(50), default=CITY, nullable=False)
     area: Mapped[str] = mapped_column(String(100), nullable=False)
     address: Mapped[str] = mapped_column(String(255), nullable=False)
     approval_status: Mapped[str] = mapped_column(String(10), default="pending", nullable=False)
@@ -259,10 +263,17 @@ class PharmacyProfile(Base):
     )
     reviewed_at: Mapped[datetime | None] = mapped_column(nullable=True)
 
-    user: Mapped[User] = relationship(foreign_keys=[user_id])
+    user: Mapped[User] = relationship(back_populates="pharmacy_profile", foreign_keys=[user_id])
     reviewer: Mapped[User | None] = relationship(foreign_keys=[reviewed_by])
     # One-to-many: a pharmacy sells many medicines
-    medicines: Mapped[list["Medicine"]] = relationship(back_populates="pharmacy")
+    medicines: Mapped[list["Medicine"]] = relationship(
+        back_populates="pharmacy", order_by=lambda: Medicine.name
+    )
+
+    # The person in charge, from the user row
+    @property
+    def full_name(self):
+        return self.user.full_name
 
 
 class Medicine(Base):
@@ -344,8 +355,12 @@ class Order(Base):
     pharmacy: Mapped[PharmacyProfile] = relationship()
     # One-to-many: an order has at least one item
     items: Mapped[list["OrderItem"]] = relationship(
-        back_populates="order", cascade="all, delete-orphan"
+        back_populates="order", cascade="all, delete-orphan", order_by=lambda: OrderItem.id
     )
+
+    @property
+    def has_prescription(self):
+        return self.prescription_path is not None
 
 
 class OrderItem(Base):
@@ -363,6 +378,10 @@ class OrderItem(Base):
 
     order: Mapped[Order] = relationship(back_populates="items")
     medicine: Mapped[Medicine] = relationship()
+
+    @property
+    def medicine_name(self):
+        return self.medicine.name
 
 
 class EquipmentProviderProfile(Base):

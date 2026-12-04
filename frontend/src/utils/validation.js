@@ -137,3 +137,79 @@ export function useFieldErrors(errors) {
 
   return { show, touch, checkAll }
 }
+
+// Errors for a pharmacy's details, used on sign up and on the pharmacy profile page
+export function pharmacyDetailsErrors(form) {
+  const name = form.pharmacy_name.trim()
+  const licence = form.license_number.trim()
+  const area = form.area.trim()
+  return {
+    pharmacy_name: !name
+      ? 'Please enter the pharmacy name.'
+      : name.length < 3
+        ? 'Please enter the full pharmacy name.'
+        : '',
+    license_number: !licence
+      ? 'Please enter your drug sale licence number.'
+      : !/^[A-Za-z0-9][A-Za-z0-9 /-]{3,49}$/.test(licence)
+        ? 'Licence number can only contain letters, numbers, dashes and slashes.'
+        : '',
+    area: !area
+      ? 'Please enter the area, for example Clifton.'
+      : area.length < 3
+        ? 'Please enter the full area name.'
+        : '',
+    address:
+      form.address.trim().length < 10
+        ? 'Please enter the full address, with shop number, block and area.'
+        : '',
+  }
+}
+
+// Errors for a medicine in the pharmacy's catalogue
+export function medicineErrors(form) {
+  const name = form.name.trim()
+  const price = Number(form.price)
+  const stock = Number(form.stock)
+  return {
+    name: !name
+      ? 'Please enter the medicine name.'
+      : name.length < 2
+        ? 'Please enter the full medicine name.'
+        : '',
+    price:
+      String(form.price).trim() === ''
+        ? 'Please enter the price.'
+        : !Number.isInteger(price) || price < 1 || price > 100000
+          ? 'Price must be a whole number of rupees between 1 and 100,000.'
+          : '',
+    stock:
+      String(form.stock).trim() === ''
+        ? 'Please enter the stock.'
+        : !Number.isInteger(stock) || stock < 0 || stock > 100000
+          ? 'Stock must be a whole number between 0 and 100,000.'
+          : '',
+  }
+}
+
+// Errors for the delivery address at checkout
+export function deliveryErrors(form) {
+  return {
+    street:
+      form.street.trim().length < 10
+        ? 'Please enter the full address, with house number and street.'
+        : '',
+    area: form.area.trim().length < 3 ? 'Please enter the area, for example Clifton.' : '',
+  }
+}
+
+const PRESCRIPTION_TYPES = ['image/jpeg', 'image/png', 'application/pdf']
+const PRESCRIPTION_MAX_MB = 5
+
+export function checkPrescription(file) {
+  if (!file) return 'Please upload your prescription.'
+  if (!PRESCRIPTION_TYPES.includes(file.type) || file.size > PRESCRIPTION_MAX_MB * 1024 * 1024) {
+    return `Please upload a JPG, PNG or PDF file up to ${PRESCRIPTION_MAX_MB} MB.`
+  }
+  return ''
+}

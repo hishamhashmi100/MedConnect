@@ -3,6 +3,9 @@ import {
   CalendarCheck,
   CalendarClock,
   LayoutGrid,
+  Package,
+  Pill,
+  ShoppingCart,
   Stethoscope,
   UserRound,
 } from 'lucide-react'
@@ -14,12 +17,21 @@ const NAV_ITEMS = {
     { to: '/', label: 'Home', icon: LayoutGrid, end: true },
     { to: '/doctors', label: 'Doctors', icon: Stethoscope },
     { to: '/appointments', label: 'My Appointments', icon: CalendarCheck },
+    { to: '/medicines', label: 'Pharmacy', icon: Pill },
+    { to: '/cart', label: 'Cart', icon: ShoppingCart },
+    { to: '/orders', label: 'My Orders', icon: Package },
   ],
   doctor: [
     { to: '/doctor', label: 'Home', icon: LayoutGrid, end: true },
     { to: '/doctor/profile', label: 'Profile', icon: UserRound },
     { to: '/doctor/clinics', label: 'Clinics and fees', icon: Building2 },
     { to: '/doctor/availability', label: 'Weekly hours', icon: CalendarClock },
+  ],
+  pharmacy: [
+    { to: '/pharmacy', label: 'Home', icon: LayoutGrid, end: true },
+    { to: '/pharmacy/orders', label: 'Orders', icon: Package },
+    { to: '/pharmacy/medicines', label: 'Medicines', icon: Pill },
+    { to: '/pharmacy/profile', label: 'Pharmacy profile', icon: Building2 },
   ],
   admin: [{ to: '/admin', label: 'Overview', icon: LayoutGrid, end: true }],
 }

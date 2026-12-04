@@ -12,10 +12,18 @@ import Clinics from './pages/doctor/Clinics'
 import DoctorHome from './pages/doctor/DoctorHome'
 import ProfileSetup from './pages/doctor/ProfileSetup'
 import BookDoctor from './pages/patient/BookDoctor'
+import Cart from './pages/patient/Cart'
+import Checkout from './pages/patient/Checkout'
 import Doctors from './pages/patient/Doctors'
 import Home from './pages/patient/Home'
 import MyAppointments from './pages/patient/MyAppointments'
+import MyOrders from './pages/patient/MyOrders'
+import Pharmacy from './pages/patient/Pharmacy'
 import Reschedule from './pages/patient/Reschedule'
+import Medicines from './pages/pharmacy/Medicines'
+import PharmacyOrders from './pages/pharmacy/Orders'
+import PharmacyHome from './pages/pharmacy/PharmacyHome'
+import PharmacyProfile from './pages/pharmacy/PharmacyProfile'
 import { homePathFor } from './utils/format'
 
 // Logged-in users are sent to their own home if they open a page meant for another role
@@ -53,6 +61,10 @@ function App() {
           <Route path="/doctors/:id/book" element={<BookDoctor />} />
           <Route path="/appointments" element={<MyAppointments />} />
           <Route path="/appointments/:id/reschedule" element={<Reschedule />} />
+          <Route path="/medicines" element={<Pharmacy />} />
+          <Route path="/cart" element={<Cart />} />
+          <Route path="/cart/checkout" element={<Checkout />} />
+          <Route path="/orders" element={<MyOrders />} />
         </Route>
       </Route>
 
@@ -62,6 +74,15 @@ function App() {
           <Route path="/doctor/profile" element={<ProfileSetup />} />
           <Route path="/doctor/clinics" element={<Clinics />} />
           <Route path="/doctor/availability" element={<Availability />} />
+        </Route>
+      </Route>
+
+      <Route element={<RequireRole role="pharmacy" />}>
+        <Route element={<AppLayout />}>
+          <Route path="/pharmacy" element={<PharmacyHome />} />
+          <Route path="/pharmacy/orders" element={<PharmacyOrders />} />
+          <Route path="/pharmacy/medicines" element={<Medicines />} />
+          <Route path="/pharmacy/profile" element={<PharmacyProfile />} />
         </Route>
       </Route>
 
