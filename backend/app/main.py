@@ -2,11 +2,13 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.database import Base, engine, get_db
+from app.database import Base, add_new_columns, engine, get_db
+from app.images import MEDIA_URL, images_path
 from app.routers import (
     admin,
     appointments,
@@ -24,6 +26,7 @@ from app.routers import (
 @asynccontextmanager
 async def lifespan(app):
     Base.metadata.create_all(bind=engine)
+    add_new_columns()
     yield
 
 
@@ -47,6 +50,10 @@ app.include_router(pharmacy.router)
 app.include_router(medicines.router)
 app.include_router(cart.router)
 app.include_router(orders.router)
+
+# Profile and medicine photos. Only the images folder is public, never the prescriptions.
+images_path().mkdir(parents=True, exist_ok=True)
+app.mount(MEDIA_URL, StaticFiles(directory=images_path()), name="media")
 
 
 @app.get("/api/health")

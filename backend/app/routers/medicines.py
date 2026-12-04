@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import Medicine, PharmacyProfile
 from app.schemas import CatalogueMedicineOut, PharmacyBriefOut
+from app.search import starts_with, starts_word
 
 # The medicine catalogue patients browse. Like the doctor directory it only reads data.
 router = APIRouter(prefix="/api", tags=["medicines"])
@@ -34,9 +35,8 @@ def search_medicines(
     # Out of stock medicines can't be ordered, so they are left out of the list
     query = sellable_medicines().where(Medicine.stock > 0)
     if q and q.strip():
-        pattern = f"%{q.strip()}%"
         query = query.where(
-            or_(Medicine.name.ilike(pattern), PharmacyProfile.pharmacy_name.ilike(pattern))
+            or_(starts_word(Medicine.name, q), starts_with(PharmacyProfile.pharmacy_name, q))
         )
     if pharmacy_id is not None:
         query = query.where(Medicine.pharmacy_id == pharmacy_id)

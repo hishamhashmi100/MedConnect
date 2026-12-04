@@ -1,12 +1,13 @@
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.constants import ORDER_STAGES
 from app.database import get_db
+from app.images import remove_image, replace_image
 from app.models import Medicine, Order, PharmacyProfile, User
 from app.prescriptions import prescription_response
 from app.schemas import (
@@ -164,6 +165,30 @@ def update_medicine(
         setattr(medicine, field, value)
     db.commit()
     db.refresh(medicine)
+    return medicine
+
+
+# A photo of the pack is optional; medicines without one show a plain placeholder
+@router.put("/medicines/{medicine_id}/image", response_model=MedicineOut)
+def upload_medicine_image(
+    medicine_id: int,
+    photo: UploadFile = File(...),
+    user: User = Depends(current_pharmacy),
+    db: Session = Depends(get_db),
+):
+    medicine = find_own_medicine(db, medicine_id, own_profile(user))
+    replace_image(db, medicine, "image_path", photo, "medicines")
+    return medicine
+
+
+@router.delete("/medicines/{medicine_id}/image", response_model=MedicineOut)
+def delete_medicine_image(
+    medicine_id: int,
+    user: User = Depends(current_pharmacy),
+    db: Session = Depends(get_db),
+):
+    medicine = find_own_medicine(db, medicine_id, own_profile(user))
+    remove_image(db, medicine, "image_path")
     return medicine
 
 

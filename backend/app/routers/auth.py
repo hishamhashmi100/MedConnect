@@ -4,7 +4,7 @@ import secrets
 import smtplib
 from datetime import datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
@@ -12,6 +12,7 @@ from app.config import settings
 from app.constants import DEMO_PATIENT_EMAIL
 from app.database import get_db
 from app.email_utils import send_otp_email
+from app.images import remove_image, replace_image
 from app.models import DoctorProfile, OtpCode, PharmacyProfile, User
 from app.routers.doctor import claim_pmdc
 from app.routers.pharmacy import claim_license
@@ -254,4 +255,21 @@ def demo_login(db: Session = Depends(get_db)):
 
 @router.get("/me", response_model=UserOut)
 def me(user: User = Depends(get_current_user)):
+    return user
+
+
+# The profile photo is optional for every account; without one the initials are shown
+@router.put("/me/avatar", response_model=UserOut)
+def upload_avatar(
+    photo: UploadFile = File(...),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    replace_image(db, user, "avatar_path", photo, "avatars")
+    return user
+
+
+@router.delete("/me/avatar", response_model=UserOut)
+def delete_avatar(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    remove_image(db, user, "avatar_path")
     return user

@@ -4,6 +4,7 @@ import client, { getErrorMessage, notFoundAsNull } from '../../api/client'
 import Alert from '../../components/Alert'
 import DoctorDetailsFields from '../../components/DoctorDetailsFields'
 import PageHeading from '../../components/PageHeading'
+import ProfilePhotoField from '../../components/ProfilePhotoField'
 import PrimaryButton from '../../components/PrimaryButton'
 import { doctorDetailsPayload, EMPTY_DOCTOR_DETAILS } from '../../utils/doctorDetails'
 import { doctorDetailsErrors, useFieldErrors } from '../../utils/validation'
@@ -113,6 +114,16 @@ function ProfileSetup() {
           </Alert>
         </div>
       )}
+
+      <section className="mt-8 space-y-4 rounded-3xl border border-slate-200 bg-white p-6 sm:p-8">
+        <div>
+          <h2 className="text-xl font-bold text-primary-dark">Profile photo</h2>
+          <p className="mt-1 text-slate-500">
+            Patients see it on your card when they search for doctors.
+          </p>
+        </div>
+        <ProfilePhotoField />
+      </section>
 
       <form
         onSubmit={handleSubmit}

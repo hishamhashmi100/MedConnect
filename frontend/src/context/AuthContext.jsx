@@ -27,8 +27,13 @@ export function AuthProvider({ children }) {
     setUser(null)
   }
 
+  // After the account changes, for example a new profile photo
+  function updateUser(userData) {
+    setUser(userData)
+  }
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ user, loading, login, logout, updateUser }}>{children}</AuthContext.Provider>
   )
 }
 

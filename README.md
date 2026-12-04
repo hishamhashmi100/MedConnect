@@ -41,6 +41,13 @@ Supervisor: Dr. Husnain Mansoor.
   placed, and each item keeps the price it was ordered at.
 - **Order tracking:** the pharmacy moves each order from Confirmed to Preparing, Out for Delivery
   and Delivered, one stage at a time, and the patient sees the progress on My Orders.
+- **Photos (optional):** anyone can add a profile photo by clicking their picture in the sidebar
+  (doctors and pharmacies can also do it on their profile page), and pharmacies can add a photo of
+  each medicine. Patients see doctors' photos on the doctor list and medicine photos in the
+  catalogue and cart. Without a photo, initials are shown as before.
+- **Search as you type:** the medicine search and the doctor search in the top bar update the
+  results with each letter, matching the start of a word, so "p" finds Panadol but not "capsules".
+  The doctor filters (specialty, symptom, visit type) apply with the "Apply filters" button.
 - **Form checks:** every form checks its fields as you fill it in and shows the problem under the field.
 
 Equipment rental, caretakers, the AI health assistant, health records, reminders and promo codes
@@ -66,6 +73,8 @@ backend/
     slots.py         turns weekly hours into bookable slots
     constants.py     specialties, symptoms, cities
     prescriptions.py checks, stores and serves uploaded prescriptions
+    images.py        checks and stores optional profile and medicine photos
+    search.py        matches search text against the start of words
     routers/         auth, meta, doctor, doctors, appointments, admin,
                      pharmacy, medicines, cart, orders
   seed.py            demo data

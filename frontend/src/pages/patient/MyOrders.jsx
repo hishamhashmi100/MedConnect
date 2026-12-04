@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { FileText, MapPin } from 'lucide-react'
+import { ChevronDown, FileText, MapPin } from 'lucide-react'
 import client, { getErrorMessage } from '../../api/client'
 import Alert from '../../components/Alert'
 import OrderItems from '../../components/OrderItems'
 import OrderProgress from '../../components/OrderProgress'
 import PageHeading from '../../components/PageHeading'
 import StatusBadge from '../../components/StatusBadge'
-import { formatDateTime, orderAddress } from '../../utils/format'
+import { formatDateTime, formatFee, itemCount, orderAddress } from '../../utils/format'
 import { openPrescription } from '../../utils/prescription'
 
 const TABS = [
@@ -17,6 +17,88 @@ const TABS = [
 
 // The stage updates without the patient having to reload the page
 const REFRESH_SECONDS = 60
+
+function OrderDetails({ order, onViewPrescription }) {
+  return (
+    <>
+      <OrderProgress status={order.status} />
+      <OrderItems order={order} />
+      {order.has_prescription && (
+        <button
+          type="button"
+          onClick={() => onViewPrescription(order)}
+          className="flex items-center gap-2 font-semibold text-primary hover:text-primary-dark"
+        >
+          <FileText size={18} /> View your prescription
+        </button>
+      )}
+    </>
+  )
+}
+
+// An order on its way, shown in full so its progress is easy to follow
+function CurrentOrder({ order, onViewPrescription }) {
+  return (
+    <article className="space-y-5 rounded-3xl border border-slate-200 bg-white p-6 sm:p-8">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="text-xl font-bold text-primary-dark">
+            Order #{order.id} · {order.pharmacy.pharmacy_name}
+          </p>
+          <p className="mt-1 text-slate-500">Placed {formatDateTime(order.created_at)}</p>
+          <p className="mt-2 flex items-start gap-2 text-slate-600">
+            <MapPin size={18} className="mt-0.5 shrink-0 text-primary" />
+            {orderAddress(order)}
+          </p>
+        </div>
+        <StatusBadge status={order.status} />
+      </div>
+      <OrderDetails order={order} onViewPrescription={onViewPrescription} />
+    </article>
+  )
+}
+
+// A delivered order is one short line until it is opened, so a long history stays easy to scan
+function DeliveredOrder({ order, onViewPrescription }) {
+  const [open, setOpen] = useState(false)
+  const detailsId = `order-${order.id}-details`
+
+  return (
+    <article className="rounded-3xl border border-slate-200 bg-white">
+      <button
+        type="button"
+        onClick={() => setOpen((current) => !current)}
+        aria-expanded={open}
+        aria-controls={detailsId}
+        className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 rounded-3xl px-6 py-4 text-left hover:bg-page/60 sm:px-8"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block font-bold text-primary-dark">
+            Order #{order.id} · {order.pharmacy.pharmacy_name}
+          </span>
+          <span className="block text-sm text-slate-500">
+            Placed {formatDateTime(order.created_at)} · {itemCount(order.items)} ·{' '}
+            {formatFee(order.total)}
+          </span>
+        </span>
+        <StatusBadge status={order.status} />
+        <ChevronDown
+          size={20}
+          className={`shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`}
+        />
+      </button>
+      {open && (
+        <div id={detailsId} className="space-y-5 px-6 pb-6 sm:px-8 sm:pb-8">
+          <p className="flex items-start gap-2 text-slate-600">
+            <MapPin size={18} className="mt-0.5 shrink-0 text-primary" />
+            {orderAddress(order)}
+          </p>
+          <OrderDetails order={order} onViewPrescription={onViewPrescription} />
+        </div>
+      )}
+    </article>
+  )
+}
 
 function MyOrders() {
   const location = useLocation()
@@ -85,43 +167,19 @@ function MyOrders() {
       {loading ? (
         <p className="text-slate-500">Loading...</p>
       ) : (
-        <div className="space-y-5">
+        <div className={tab === 'delivered' ? 'space-y-3' : 'space-y-5'}>
           {shown.length === 0 && (
             <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center text-slate-500">
               {tab === 'current' ? 'You have no orders on the way.' : 'No delivered orders yet.'}
             </div>
           )}
-          {shown.map((order) => (
-            <article
-              key={order.id}
-              className="space-y-5 rounded-3xl border border-slate-200 bg-white p-6 sm:p-8"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                  <p className="text-xl font-bold text-primary-dark">
-                    Order #{order.id} · {order.pharmacy.pharmacy_name}
-                  </p>
-                  <p className="mt-1 text-slate-500">Placed {formatDateTime(order.created_at)}</p>
-                  <p className="mt-2 flex items-start gap-2 text-slate-600">
-                    <MapPin size={18} className="mt-0.5 shrink-0 text-primary" />
-                    {orderAddress(order)}
-                  </p>
-                </div>
-                <StatusBadge status={order.status} />
-              </div>
-              <OrderProgress status={order.status} />
-              <OrderItems order={order} />
-              {order.has_prescription && (
-                <button
-                  type="button"
-                  onClick={() => viewPrescription(order)}
-                  className="flex items-center gap-2 font-semibold text-primary hover:text-primary-dark"
-                >
-                  <FileText size={18} /> View your prescription
-                </button>
-              )}
-            </article>
-          ))}
+          {shown.map((order) =>
+            order.status === 'delivered' ? (
+              <DeliveredOrder key={order.id} order={order} onViewPrescription={viewPrescription} />
+            ) : (
+              <CurrentOrder key={order.id} order={order} onViewPrescription={viewPrescription} />
+            ),
+          )}
         </div>
       )}
     </div>

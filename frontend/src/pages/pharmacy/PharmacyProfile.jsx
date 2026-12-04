@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import client, { getErrorMessage } from '../../api/client'
 import Alert from '../../components/Alert'
 import PageHeading from '../../components/PageHeading'
+import ProfilePhotoField from '../../components/ProfilePhotoField'
 import PharmacyDetailsFields from '../../components/PharmacyDetailsFields'
 import PrimaryButton from '../../components/PrimaryButton'
 import { EMPTY_PHARMACY_DETAILS, pharmacyDetailsPayload } from '../../utils/pharmacyDetails'
@@ -88,11 +89,21 @@ function PharmacyProfile() {
       {profile.approval_status === 'rejected' && (
         <div className="mt-6">
           <Alert>
-            Your pharmacy was not approved. Reason: {profile.rejection_reason}. Update your
-            details and save to send it for review again.
+            Your pharmacy was not approved. Reason: {profile.rejection_reason}. Update your details
+            and save to send it for review again.
           </Alert>
         </div>
       )}
+
+      <section className="mt-8 space-y-4 rounded-3xl border border-slate-200 bg-white p-6 sm:p-8">
+        <div>
+          <h2 className="text-xl font-bold text-primary-dark">Profile photo</h2>
+          <p className="mt-1 text-slate-500">
+            A photo of your shop or your logo, shown on your account.
+          </p>
+        </div>
+        <ProfilePhotoField />
+      </section>
 
       <form
         onSubmit={handleSubmit}
@@ -103,9 +114,9 @@ function PharmacyProfile() {
 
         {changesReviewedDetails && (
           <p className="rounded-2xl bg-pending px-4 py-3 text-sm font-medium text-pending-text">
-            Changing your pharmacy name or licence number sends your pharmacy back to the admin
-            team for review. Patients can't order from you until it is approved again. Orders
-            already placed stay with you.
+            Changing your pharmacy name or licence number sends your pharmacy back to the admin team
+            for review. Patients can't order from you until it is approved again. Orders already
+            placed stay with you.
           </p>
         )}
         {error && <Alert>{error}</Alert>}

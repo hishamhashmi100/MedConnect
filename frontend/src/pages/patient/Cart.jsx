@@ -7,11 +7,19 @@ import ConfirmDialog from '../../components/ConfirmDialog'
 import PageHeading from '../../components/PageHeading'
 import QuantityStepper from '../../components/QuantityStepper'
 import { formatFee } from '../../utils/format'
+import { mediaUrl } from '../../utils/media'
 
 function CartLine({ item, busy, onQuantity, onRemove }) {
   const { medicine } = item
   return (
     <div className="flex flex-wrap items-center gap-4 py-5">
+      {medicine.image_url && (
+        <img
+          src={mediaUrl(medicine.image_url)}
+          alt=""
+          className="h-16 w-16 shrink-0 rounded-xl border border-slate-200 bg-page object-contain"
+        />
+      )}
       <div className="min-w-48 flex-1">
         <p className="text-lg font-semibold text-slate-800">{medicine.name}</p>
         <p className="text-slate-500">{formatFee(medicine.price)} each</p>

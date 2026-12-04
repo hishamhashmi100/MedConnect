@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { FileText, Search, ShoppingCart, Store } from 'lucide-react'
+import { FileText, ShoppingCart, Store } from 'lucide-react'
 import client, { getErrorMessage } from '../../api/client'
 import Alert from '../../components/Alert'
+import ClearFiltersButton from '../../components/ClearFiltersButton'
 import ConfirmDialog from '../../components/ConfirmDialog'
 import QuantityStepper from '../../components/QuantityStepper'
+import SearchField from '../../components/SearchField'
 import SelectField from '../../components/SelectField'
 import { formatFee, itemCount } from '../../utils/format'
+import { mediaUrl } from '../../utils/media'
+import { useAfterPause } from '../../utils/useAfterPause'
 
 const SORT_OPTIONS = [
   { value: 'name', label: 'Name' },
@@ -36,6 +40,14 @@ function MedicineCard({ medicine, inCart, onAdd }) {
 
   return (
     <div className="flex flex-col rounded-3xl border border-slate-200 bg-white p-6">
+      {/* Only medicines the pharmacy added a photo for show one */}
+      {medicine.image_url && (
+        <img
+          src={mediaUrl(medicine.image_url)}
+          alt={medicine.name}
+          className="mb-5 h-44 w-full rounded-2xl bg-page object-contain"
+        />
+      )}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <h3 className="text-lg font-bold text-primary-dark">{medicine.name}</h3>
         {medicine.requires_prescription && (
@@ -56,7 +68,9 @@ function MedicineCard({ medicine, inCart, onAdd }) {
               Only {medicine.stock} left in stock
             </p>
           )}
-          {inCart > 0 && <p className="text-sm font-semibold text-primary">{inCart} in your cart</p>}
+          {inCart > 0 && (
+            <p className="text-sm font-semibold text-primary">{inCart} in your cart</p>
+          )}
         </div>
         {canAdd > 0 ? (
           <div className="flex items-center gap-3">
@@ -101,6 +115,8 @@ function Pharmacy() {
   const q = searchParams.get('q') || ''
   const pharmacyId = searchParams.get('pharmacy_id') || ''
   const sort = searchParams.get('sort') || 'name'
+  // Results follow the search box as the patient types, after a short pause
+  const [afterPause, cancelPause] = useAfterPause()
 
   useEffect(() => {
     Promise.all([client.get('/pharmacies'), client.get('/cart')])
@@ -134,10 +150,40 @@ function Pharmacy() {
     setSearchParams(withoutEmpty({ q, pharmacy_id: pharmacyId, sort, [field]: value }))
   }
 
-  function handleSearch(event) {
-    event.preventDefault()
+  function searchFor(value) {
     setError('')
-    setParam('q', text.trim())
+    // Read from the current URL, so a filter picked while typing is kept. Replaced rather
+    // than added, so Back doesn't step through every letter typed.
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        if (value) next.set('q', value)
+        else next.delete('q')
+        return next
+      },
+      { replace: true },
+    )
+  }
+
+  function handleTyping(value) {
+    setText(value)
+    afterPause(() => searchFor(value.trim()))
+  }
+
+  function clearFilters() {
+    cancelPause()
+    setError('')
+    setText('')
+    setSearchParams({})
+  }
+
+  const anyFilter = text.trim() !== '' || q !== '' || pharmacyId !== '' || sort !== 'name'
+
+  function handleSearch(event) {
+    // Enter searches straight away instead of waiting for the pause
+    event.preventDefault()
+    cancelPause()
+    searchFor(text.trim())
   }
 
   // Returns true when the medicine went into the cart
@@ -191,46 +237,44 @@ function Pharmacy() {
     <div className="space-y-8">
       <form
         onSubmit={handleSearch}
-        className="grid gap-4 rounded-3xl border border-slate-200 bg-white p-4 lg:grid-cols-[2fr_1fr_1fr_auto]"
+        className="space-y-4 rounded-3xl border border-slate-200 bg-white p-4"
       >
-        <label className="block rounded-2xl border border-slate-200 px-5 py-3 focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10">
-          <span className="block text-xs font-semibold text-primary-dark">Medicine</span>
-          <input
+        <div className="grid gap-4 lg:grid-cols-[2fr_1fr_1fr]">
+          <SearchField
+            label="Medicine"
             value={text}
-            onChange={(event) => setText(event.target.value)}
+            onChange={handleTyping}
             placeholder="Search by medicine or pharmacy name"
-            className="w-full bg-transparent py-1 text-slate-800 outline-none placeholder:text-slate-400"
           />
-        </label>
-        <SelectField
-          label="Pharmacy"
-          value={pharmacyId}
-          onChange={(event) => setParam('pharmacy_id', event.target.value)}
-        >
-          <option value="">All pharmacies</option>
-          {pharmacies.map((pharmacy) => (
-            <option key={pharmacy.id} value={pharmacy.id}>
-              {pharmacy.pharmacy_name}, {pharmacy.area}
-            </option>
-          ))}
-        </SelectField>
-        <SelectField
-          label="Sort by"
-          value={sort}
-          onChange={(event) => setParam('sort', event.target.value)}
-        >
-          {SORT_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </SelectField>
-        <button
-          type="submit"
-          className="flex items-center justify-center gap-2 rounded-2xl bg-primary px-8 py-4 text-lg font-semibold text-white shadow-lg shadow-primary/25 hover:bg-primary-dark"
-        >
-          <Search size={22} /> Search
-        </button>
+          <SelectField
+            label="Pharmacy"
+            value={pharmacyId}
+            onChange={(event) => setParam('pharmacy_id', event.target.value)}
+          >
+            <option value="">All pharmacies</option>
+            {pharmacies.map((pharmacy) => (
+              <option key={pharmacy.id} value={pharmacy.id}>
+                {pharmacy.pharmacy_name}, {pharmacy.area}
+              </option>
+            ))}
+          </SelectField>
+          <SelectField
+            label="Sort by"
+            value={sort}
+            onChange={(event) => setParam('sort', event.target.value)}
+          >
+            {SORT_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </SelectField>
+        </div>
+        {anyFilter && (
+          <div className="flex justify-end">
+            <ClearFiltersButton onClick={clearFilters} />
+          </div>
+        )}
       </form>
 
       <div className="flex flex-wrap items-end justify-between gap-4">

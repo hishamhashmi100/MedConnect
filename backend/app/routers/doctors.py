@@ -12,6 +12,7 @@ from app.constants import SYMPTOMS
 from app.database import get_db
 from app.models import Appointment, Availability, Clinic, DoctorProfile, User
 from app.schemas import ClinicCardOut, DaySlotsOut, DoctorCardOut
+from app.search import starts_word
 from app.slots import (
     NEXT_SLOT_DAYS,
     blocks_at,
@@ -63,6 +64,7 @@ def doctor_card(profile, booked, now):
     return DoctorCardOut(
         id=profile.id,
         full_name=profile.full_name,
+        avatar_url=profile.avatar_url,
         specialty=profile.specialty,
         pmdc_number=profile.pmdc_number,
         experience_years=profile.experience_years,
@@ -136,14 +138,13 @@ def search_doctors(
     if q:
         # "Dr. Ayesha" should still find Ayesha, since names are stored without the title
         text = re.sub(r"^dr\.?\s*", "", q.strip(), flags=re.IGNORECASE)
-        pattern = f"%{text}%"
         # Also matches a clinic name or area, so "DHA" finds doctors who work there
         query = query.where(
             or_(
-                User.full_name.ilike(pattern),
-                DoctorProfile.specialty.ilike(pattern),
+                starts_word(User.full_name, text),
+                starts_word(DoctorProfile.specialty, text),
                 DoctorProfile.clinics.any(
-                    or_(Clinic.name.ilike(pattern), Clinic.area.ilike(pattern))
+                    or_(starts_word(Clinic.name, text), starts_word(Clinic.area, text))
                 ),
             )
         )

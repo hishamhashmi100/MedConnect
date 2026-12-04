@@ -16,6 +16,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.constants import CITY
 from app.database import Base
+from app.images import image_url
 
 # Every provider profile goes through the same admin review
 APPROVAL_CHECK = "approval_status IN ('pending', 'approved', 'rejected')"
@@ -33,6 +34,8 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(20), nullable=False)
     is_verified: Mapped[bool] = mapped_column(default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(default=datetime.now, nullable=False)
+    # Optional profile photo, relative to the images folder. Empty shows the initials.
+    avatar_path: Mapped[str | None] = mapped_column(String(255))
 
     # One-to-one: only users with the doctor role have a profile
     doctor_profile: Mapped["DoctorProfile | None"] = relationship(
@@ -44,6 +47,10 @@ class User(Base):
     )
     # One-to-many: a patient has many appointments
     appointments: Mapped[list["Appointment"]] = relationship(back_populates="patient")
+
+    @property
+    def avatar_url(self):
+        return image_url(self.avatar_path)
 
 
 class OtpCode(Base):
@@ -113,6 +120,10 @@ class DoctorProfile(Base):
     @property
     def full_name(self):
         return self.user.full_name
+
+    @property
+    def avatar_url(self):
+        return self.user.avatar_url
 
 
 class Clinic(Base):
@@ -275,6 +286,10 @@ class PharmacyProfile(Base):
     def full_name(self):
         return self.user.full_name
 
+    @property
+    def avatar_url(self):
+        return self.user.avatar_url
+
 
 class Medicine(Base):
     __tablename__ = "medicines"
@@ -293,8 +308,14 @@ class Medicine(Base):
     requires_prescription: Mapped[bool] = mapped_column(nullable=False)
     # Hidden from the catalogue when false
     is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
+    # Optional photo of the pack, relative to the images folder
+    image_path: Mapped[str | None] = mapped_column(String(255))
 
     pharmacy: Mapped[PharmacyProfile] = relationship(back_populates="medicines")
+
+    @property
+    def image_url(self):
+        return image_url(self.image_path)
 
 
 class CartItem(Base):

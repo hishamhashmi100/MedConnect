@@ -150,9 +150,9 @@ Set `TEST_DATABASE_URL` to use a different test database.
 | `backend/.env` | `SMTP_HOST`, `SMTP_PORT` | Mail server, `smtp.gmail.com` and `587` for Gmail |
 | `backend/.env` | `SMTP_USER`, `SMTP_PASSWORD` | Gmail address and app password used to send OTP emails |
 | `backend/.env` | `DEMO_MODE` | `true` turns on the one-click demo patient login |
-| `backend/.env` | `UPLOAD_DIR` | Folder for uploaded prescriptions (default `uploads`, inside `backend`) |
+| `backend/.env` | `UPLOAD_DIR` | Folder for uploaded prescriptions and photos (default `uploads`, inside `backend`). Photos in `uploads/images` are served at `/media`; prescriptions are never served there |
 | `frontend/.env` | `VITE_API_URL` | Base URL of the backend API |
 | `frontend/.env` | `VITE_DEMO_MODE` | `true` shows the "Explore the patient demo" link |
 
 `.env` files are never committed, because they hold passwords and secrets. The `backend/uploads`
-folder isn't committed either, since it holds patients' prescriptions.
+folder isn't committed either, since it holds patients' prescriptions and uploaded photos.

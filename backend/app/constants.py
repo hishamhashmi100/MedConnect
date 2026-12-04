@@ -49,3 +49,6 @@ PRESCRIPTION_MAX_BYTES = 5 * 1024 * 1024
 
 # Used by seed.py and the "Explore the patient demo" link
 DEMO_PATIENT_EMAIL = "ahmed.raza@example.com"
+
+# Profile photos and medicine photos
+IMAGE_MAX_BYTES = 2 * 1024 * 1024

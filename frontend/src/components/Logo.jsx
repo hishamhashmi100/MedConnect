@@ -1,6 +1,7 @@
 import { HeartPlus } from 'lucide-react'
 
-function Logo({ light = false }) {
+// iconOnly shows just the mark, for the folded sidebar
+function Logo({ light = false, iconOnly = false }) {
   return (
     <div className="flex items-center gap-3">
       <span
@@ -10,11 +11,13 @@ function Logo({ light = false }) {
       >
         <HeartPlus size={22} />
       </span>
-      <span
-        className={`text-2xl font-bold tracking-tight ${light ? 'text-white' : 'text-primary-dark'}`}
-      >
-        MedConnect<sup className="ml-0.5 text-xs font-semibold">PK</sup>
-      </span>
+      {!iconOnly && (
+        <span
+          className={`text-2xl font-bold tracking-tight ${light ? 'text-white' : 'text-primary-dark'}`}
+        >
+          MedConnect<sup className="ml-0.5 text-xs font-semibold">PK</sup>
+        </span>
+      )}
     </div>
   )
 }

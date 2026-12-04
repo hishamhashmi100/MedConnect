@@ -82,6 +82,7 @@ class UserOut(BaseModel):
     email: str
     role: str
     is_verified: bool
+    avatar_url: str | None
 
 
 class AuthOut(BaseModel):
@@ -233,6 +234,7 @@ class DoctorProfileOut(BaseModel):
 class DoctorCardOut(BaseModel):
     id: int
     full_name: str
+    avatar_url: str | None
     specialty: str
     pmdc_number: str
     experience_years: int
@@ -278,6 +280,7 @@ class AppointmentDoctorOut(BaseModel):
 
     id: int
     full_name: str
+    avatar_url: str | None
     specialty: str
     city: str
 
@@ -454,6 +457,7 @@ class MedicineOut(BaseModel):
     stock: int
     requires_prescription: bool
     is_active: bool
+    image_url: str | None
 
 
 # The pharmacy as patients see it next to a medicine or an order
@@ -474,6 +478,7 @@ class CatalogueMedicineOut(BaseModel):
     price: int
     stock: int
     requires_prescription: bool
+    image_url: str | None
     pharmacy: PharmacyBriefOut
 
 

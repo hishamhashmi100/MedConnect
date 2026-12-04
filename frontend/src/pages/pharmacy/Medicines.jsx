@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Search } from 'lucide-react'
+import { ImagePlus, Search } from 'lucide-react'
 import client, { getErrorMessage } from '../../api/client'
 import Alert from '../../components/Alert'
 import Field from '../../components/Field'
@@ -7,6 +7,7 @@ import FieldMessage from '../../components/FieldMessage'
 import PageHeading from '../../components/PageHeading'
 import PrimaryButton from '../../components/PrimaryButton'
 import { formatFee } from '../../utils/format'
+import { checkImage, mediaUrl, photoForm } from '../../utils/media'
 import { hasErrors, medicineErrors, useFieldErrors } from '../../utils/validation'
 
 const EMPTY_MEDICINE = { name: '', price: '', stock: '', requires_prescription: false }
@@ -117,6 +118,91 @@ function AddMedicineFields({ form, setForm, error, saving, onSubmit }) {
   )
 }
 
+// An optional photo of the pack. Patients only see a photo when one was added.
+function MedicinePhoto({ medicine, onChange }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const path = `/pharmacy/medicines/${medicine.id}/image`
+
+  async function send(request) {
+    setError('')
+    setBusy(true)
+    try {
+      const response = await request()
+      onChange(response.data)
+    } catch (err) {
+      setError(getErrorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function choose(event) {
+    const file = event.target.files[0]
+    event.target.value = ''
+    if (!file) return
+    const problem = checkImage(file)
+    if (problem) {
+      setError(problem)
+      return
+    }
+    send(() => client.put(path, photoForm(file)))
+  }
+
+  const picker = (
+    <input
+      type="file"
+      accept="image/jpeg,image/png,image/webp"
+      aria-label={`Photo of ${medicine.name}`}
+      onChange={choose}
+      disabled={busy}
+      className="sr-only"
+    />
+  )
+
+  return (
+    <div className="w-20 shrink-0">
+      {medicine.image_url ? (
+        <>
+          <img
+            src={mediaUrl(medicine.image_url)}
+            alt={medicine.name}
+            className={`h-16 w-16 rounded-xl border border-slate-200 bg-page object-contain ${
+              busy ? 'opacity-50' : ''
+            }`}
+          />
+          <div className="mt-1 flex gap-2 text-xs font-semibold">
+            <label className="cursor-pointer text-primary hover:text-primary-dark">
+              Change
+              {picker}
+            </label>
+            <button
+              type="button"
+              onClick={() => send(() => client.delete(path))}
+              disabled={busy}
+              className="text-slate-500 hover:text-red-700"
+            >
+              Remove
+            </button>
+          </div>
+        </>
+      ) : (
+        <label
+          title="Add a photo (optional)"
+          className={`flex h-16 w-16 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 text-slate-400 hover:border-primary hover:text-primary ${
+            busy ? 'pointer-events-none opacity-50' : ''
+          }`}
+        >
+          <ImagePlus size={20} />
+          <span className="text-[11px] font-semibold">{busy ? 'Adding' : 'Photo'}</span>
+          {picker}
+        </label>
+      )}
+      {error && <p className="mt-1 w-40 text-xs text-red-700">{error}</p>}
+    </div>
+  )
+}
+
 // One row of the catalogue. Price and stock are typed in and saved together; the two
 // switches save straight away.
 function MedicineRow({ medicine, onChange }) {
@@ -152,13 +238,22 @@ function MedicineRow({ medicine, onChange }) {
   return (
     <tr className={`align-top ${medicine.is_active ? '' : 'bg-page/70'}`}>
       <td className="py-4 pr-4">
-        <p className={`font-semibold ${medicine.is_active ? 'text-slate-800' : 'text-slate-400'}`}>
-          {medicine.name}
-        </p>
-        <p className="text-sm text-slate-500">
-          {medicine.stock === 0 ? 'Out of stock, hidden from patients' : formatFee(medicine.price)}
-        </p>
-        <FieldMessage error={error || (changed && (errors.price || errors.stock))} />
+        <div className="flex gap-4">
+          <MedicinePhoto medicine={medicine} onChange={onChange} />
+          <div className="min-w-0">
+            <p
+              className={`font-semibold ${medicine.is_active ? 'text-slate-800' : 'text-slate-400'}`}
+            >
+              {medicine.name}
+            </p>
+            <p className="text-sm text-slate-500">
+              {medicine.stock === 0
+                ? 'Out of stock, hidden from patients'
+                : formatFee(medicine.price)}
+            </p>
+            <FieldMessage error={error || (changed && (errors.price || errors.stock))} />
+          </div>
+        </div>
       </td>
       <td className="py-4 pr-4">
         <input
@@ -289,7 +384,7 @@ function Medicines() {
         </div>
 
         <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[48rem] text-left">
+          <table className="w-full min-w-[54rem] text-left">
             <thead>
               <tr className="border-b border-slate-200 text-sm tracking-wider text-slate-500 uppercase">
                 <th className="py-3 pr-4 font-medium">Medicine</th>

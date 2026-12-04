@@ -15,7 +15,7 @@ function DoctorCard({ doctor, action }) {
   return (
     <div className="flex flex-col gap-6 rounded-3xl border border-slate-200 bg-white p-6 md:flex-row md:items-center">
       <div className="flex flex-1 gap-5">
-        <Avatar name={doctor.full_name} size="xl" />
+        <Avatar name={doctor.full_name} src={doctor.avatar_url} size="xl" />
         <div className="min-w-0">
           <h3 className="text-2xl font-bold text-primary-dark">{doctorName(doctor.full_name)}</h3>
           <p className="mt-1 text-lg text-slate-500">
