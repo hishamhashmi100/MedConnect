@@ -23,6 +23,8 @@ settings.database_url = test_url.render_as_string(hide_password=False)
 settings.smtp_user = ""
 settings.upload_dir = Path(tempfile.mkdtemp(prefix="medconnect-uploads-"))
 settings.demo_mode = False
+# Tests never read the partner pharmacies' websites
+settings.partner_sync_minutes = 0
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

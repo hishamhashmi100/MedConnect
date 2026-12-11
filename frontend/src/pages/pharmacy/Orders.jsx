@@ -7,7 +7,7 @@ import OrderProgress from '../../components/OrderProgress'
 import PageHeading from '../../components/PageHeading'
 import StatusBadge from '../../components/StatusBadge'
 import { formatDateTime, nextStage, orderAddress } from '../../utils/format'
-import { openPrescription } from '../../utils/prescription'
+import { openPrivateFile } from '../../utils/privateFile'
 
 const TABS = [
   { value: 'open', label: 'To handle' },
@@ -21,7 +21,7 @@ function OrderCard({ order, busy, onAdvance, onError }) {
   const next = nextStage(order.status)
 
   async function viewPrescription() {
-    onError(await openPrescription(`/pharmacy/orders/${order.id}/prescription`))
+    onError(await openPrivateFile(`/pharmacy/orders/${order.id}/prescription`))
   }
 
   return (

@@ -7,6 +7,7 @@ import {
   Pill,
   ShoppingCart,
   Stethoscope,
+  Store,
   UserRound,
 } from 'lucide-react'
 
@@ -17,7 +18,8 @@ const NAV_ITEMS = {
     { to: '/', label: 'Home', icon: LayoutGrid, end: true },
     { to: '/doctors', label: 'Doctors', icon: Stethoscope },
     { to: '/appointments', label: 'My Appointments', icon: CalendarCheck },
-    { to: '/medicines', label: 'Pharmacy', icon: Pill },
+    { to: '/pharmacies', label: 'Pharmacies', icon: Store },
+    { to: '/medicines', label: 'Medicines', icon: Pill },
     { to: '/cart', label: 'Cart', icon: ShoppingCart },
     { to: '/orders', label: 'My Orders', icon: Package },
   ],

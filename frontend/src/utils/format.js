@@ -98,6 +98,21 @@ export function fromDateKey(key) {
   return new Date(year, month - 1, day)
 }
 
+// "2028-03-12" becomes "12 March 2028"
+export function formatFullDate(key) {
+  return fromDateKey(key).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
+}
+
+// Whole days from today until a "2028-03-12" date; negative once it has passed
+export function daysUntil(key, today = new Date()) {
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+  return Math.round((fromDateKey(key) - start) / (24 * 60 * 60 * 1000))
+}
+
 // JavaScript counts Sunday as 0; the backend counts Monday as 0
 export function mondayIndex(date) {
   return (date.getDay() + 6) % 7
@@ -203,4 +218,14 @@ export function orderAddress(order) {
 export function itemCount(items) {
   const count = items.reduce((total, item) => total + item.quantity, 0)
   return `${count} ${count === 1 ? 'item' : 'items'}`
+}
+
+// How long ago something happened, for example "just now", "25 minutes ago" or "3 hours ago"
+export function formatTimeAgo(value, now = new Date()) {
+  const minutes = Math.floor((now - new Date(value)) / 60000)
+  if (minutes < 1) return 'just now'
+  const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'} ago`
+  if (minutes < 60) return plural(minutes, 'minute')
+  if (minutes < 1440) return plural(Math.floor(minutes / 60), 'hour')
+  return plural(Math.floor(minutes / 1440), 'day')
 }

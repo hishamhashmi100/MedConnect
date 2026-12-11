@@ -404,13 +404,16 @@ class PharmacyProfileOut(BaseModel):
 
     id: int
     pharmacy_name: str
-    license_number: str
+    license_number: str | None
     city: str
     area: str
     address: str
     approval_status: str
     rejection_reason: str | None
     submitted_at: datetime
+    has_license_scan: bool
+    license_expires_on: dt_date | None
+    license_expired: bool
 
 
 class AdminPharmacyOut(PharmacyProfileOut):
@@ -470,6 +473,18 @@ class PharmacyBriefOut(BaseModel):
     address: str
 
 
+# A pharmacy card on the Pharmacies page
+class PharmacyCardOut(PharmacyBriefOut):
+    city: str
+    avatar_url: str | None
+    # Partner pharmacies whose stock is read from their own online store
+    website: str | None
+    last_synced_at: datetime | None
+    medicine_count: int
+    prescription_free_count: int
+    lowest_price: int | None
+
+
 class CatalogueMedicineOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -479,6 +494,8 @@ class CatalogueMedicineOut(BaseModel):
     stock: int
     requires_prescription: bool
     image_url: str | None
+    # The product page on the pharmacy's own website, for medicines read from it
+    source_url: str | None
     pharmacy: PharmacyBriefOut
 
 

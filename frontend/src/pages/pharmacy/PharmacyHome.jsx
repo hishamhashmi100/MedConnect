@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowRight, Clock, Package, ShieldCheck, XCircle } from 'lucide-react'
 import client, { getErrorMessage } from '../../api/client'
 import Alert from '../../components/Alert'
+import LicenceCard from '../../components/LicenceCard'
 import StatusBadge from '../../components/StatusBadge'
 import { formatDateTime, formatFee, itemCount } from '../../utils/format'
 
@@ -41,8 +42,9 @@ function StatusCard({ profile }) {
       <div>
         <p className="text-lg font-bold">Your pharmacy is under review</p>
         <p className="mt-1">
-          Our admin team checks your drug sale licence before patients can order from you. Once
-          you are approved you can add medicines to your catalogue.
+          {profile.has_license_scan
+            ? 'Our admin team is checking your drug sale licence certificate. Once you are approved, patients can order from you and you can add medicines to your catalogue.'
+            : 'Upload a photo or scan of your drug sale licence certificate below. Our admin team checks it before patients can order from you.'}
         </p>
       </div>
     </div>
@@ -109,7 +111,9 @@ function PharmacyHome() {
           {profile.pharmacy_name}
         </h1>
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <span className="font-mono text-slate-600">Licence {profile.license_number}</span>
+          {profile.license_number && (
+            <span className="font-mono text-slate-600">Licence {profile.license_number}</span>
+          )}
           {approved && (
             <span className="flex items-center gap-1.5 rounded-full bg-mint px-3 py-1 text-sm font-semibold text-primary-dark">
               <ShieldCheck size={16} /> Admin Approved
@@ -119,6 +123,8 @@ function PharmacyHome() {
       </div>
 
       {!approved && <StatusCard profile={profile} />}
+
+      <LicenceCard profile={profile} onSaved={setProfile} />
 
       <section className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-8">
         <SectionHeading title="Orders to handle" to="/pharmacy/orders" linkLabel="View all orders" />

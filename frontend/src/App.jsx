@@ -19,6 +19,7 @@ import Home from './pages/patient/Home'
 import MyAppointments from './pages/patient/MyAppointments'
 import MyOrders from './pages/patient/MyOrders'
 import Pharmacy from './pages/patient/Pharmacy'
+import Pharmacies from './pages/patient/Pharmacies'
 import Reschedule from './pages/patient/Reschedule'
 import Medicines from './pages/pharmacy/Medicines'
 import PharmacyOrders from './pages/pharmacy/Orders'
@@ -61,6 +62,7 @@ function App() {
           <Route path="/doctors/:id/book" element={<BookDoctor />} />
           <Route path="/appointments" element={<MyAppointments />} />
           <Route path="/appointments/:id/reschedule" element={<Reschedule />} />
+          <Route path="/pharmacies" element={<Pharmacies />} />
           <Route path="/medicines" element={<Pharmacy />} />
           <Route path="/cart" element={<Cart />} />
           <Route path="/cart/checkout" element={<Checkout />} />

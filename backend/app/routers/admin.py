@@ -2,11 +2,13 @@ from datetime import date, datetime, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import Appointment, DoctorProfile, Order, PharmacyProfile, User
+from app.prescriptions import licence_response
 from app.routers.doctor import upcoming_bookings
 from app.schemas import (
     AdminDoctorOut,
@@ -188,9 +190,25 @@ def approve_pharmacy(
     pharmacy_id: int, admin: User = Depends(current_admin), db: Session = Depends(get_db)
 ):
     profile = find_pharmacy(db, pharmacy_id)
+    # The licence certificate is what the admin checks, so it has to be there and current
+    if not profile.has_license_scan:
+        raise HTTPException(
+            status_code=400,
+            detail="This pharmacy hasn't uploaded its licence certificate yet",
+        )
+    if profile.license_expired:
+        raise HTTPException(
+            status_code=400,
+            detail="This pharmacy's licence has expired. Ask them to upload the renewed one",
+        )
     review(profile, admin, "approved")
     db.commit()
     return admin_pharmacy(db, profile)
+
+
+@router.get("/pharmacies/{pharmacy_id}/licence", response_class=FileResponse)
+def pharmacy_licence(pharmacy_id: int, db: Session = Depends(get_db)):
+    return licence_response(find_pharmacy(db, pharmacy_id))
 
 
 @router.post("/pharmacies/{pharmacy_id}/reject", response_model=AdminPharmacyOut)

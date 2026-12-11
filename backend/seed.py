@@ -26,6 +26,8 @@ from app.models import (
     User,
 )
 from app.security import hash_password
+from partners import add_partners
+from sample_licence import save_sample_licence
 from app.slots import BOOKING_WINDOW_DAYS, add_minutes, blocks_at, day_slots, open_slots
 
 # Every demo account uses the same password so they are easy to try out
@@ -365,9 +367,14 @@ def add_doctor(db, data, status, submitted_days_ago, reviewer=None):
     return profile
 
 
+# Demo licences run for about two years from today, so none has expired
+LICENCE_VALID_DAYS = 700
+
+
 def add_pharmacy(db, data, status, submitted_days_ago, reviewer=None):
     user = add_user(db, data["owner"], data["email"], "pharmacy")
     submitted_at = datetime.now() - timedelta(days=submitted_days_ago)
+    expires_on = date.today() + timedelta(days=LICENCE_VALID_DAYS)
     profile = PharmacyProfile(
         user=user,
         pharmacy_name=data["name"],
@@ -379,6 +386,10 @@ def add_pharmacy(db, data, status, submitted_days_ago, reviewer=None):
         submitted_at=submitted_at,
         reviewer=reviewer,
         reviewed_at=submitted_at + timedelta(days=1) if reviewer else None,
+        license_scan_path=save_sample_licence(
+            data["name"], data["license"], data["address"], expires_on
+        ),
+        license_expires_on=expires_on,
     )
     profile.medicines = [
         Medicine(name=name, price=price, stock=stock, requires_prescription=rx)
@@ -567,6 +578,8 @@ def main():
         db.add(CartItem(patient=ahmed, medicine=cart_medicine, quantity=2))
 
         db.commit()
+        # The doctors and pharmacies we have an MOU with
+        add_partners(db)
 
     print("Demo data added. Every demo account uses the password:", DEMO_PASSWORD)
     print("  Patient:         ", DEMO_PATIENT_EMAIL)
@@ -575,6 +588,8 @@ def main():
     print("  Pharmacy:        ", PHARMACIES[0]["email"])
     print("  Pending pharmacy:", PENDING_PHARMACY["email"])
     print("  Admin:           ", ADMIN_EMAIL)
+    print("Partner pharmacies with a website get their stock on the API's first hourly sync,")
+    print("or now with: python sync_stock.py")
 
 
 if __name__ == "__main__":

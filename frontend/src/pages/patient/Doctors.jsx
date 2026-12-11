@@ -7,6 +7,7 @@ import ClearFiltersButton from '../../components/ClearFiltersButton'
 import DoctorCard from '../../components/DoctorCard'
 import SearchField from '../../components/SearchField'
 import SelectField from '../../components/SelectField'
+import { updateParams } from '../../utils/urlParams'
 import { useAfterPause } from '../../utils/useAfterPause'
 
 const DEFAULT_SORT = 'earliest'
@@ -89,17 +90,9 @@ function Doctors() {
   // "Apply filters", so several can be picked before the list changes.
   function searchFor(value) {
     setError('')
-    // Read from the current URL so filters applied meanwhile are kept. Replaced rather than
-    // added, so Back doesn't step through every letter typed.
-    setSearchParams(
-      (current) => {
-        const next = new URLSearchParams(current)
-        if (value) next.set('q', value)
-        else next.delete('q')
-        return next
-      },
-      { replace: true },
-    )
+    // Filters applied meanwhile are kept. Replaced rather than added, so Back doesn't step
+    // through every letter typed.
+    updateParams(setSearchParams, { q: value }, { replace: true })
   }
 
   function handleTyping(value) {

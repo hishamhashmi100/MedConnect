@@ -16,6 +16,16 @@ class Base(DeclarativeBase):
 NEW_COLUMNS = [
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_path VARCHAR(255)",
     "ALTER TABLE medicines ADD COLUMN IF NOT EXISTS image_path VARCHAR(255)",
+    "ALTER TABLE pharmacy_profiles ADD COLUMN IF NOT EXISTS website VARCHAR(255)",
+    "ALTER TABLE pharmacy_profiles ADD COLUMN IF NOT EXISTS last_synced_at TIMESTAMP",
+    "ALTER TABLE medicines ADD COLUMN IF NOT EXISTS external_id VARCHAR(100)",
+    "ALTER TABLE medicines ADD COLUMN IF NOT EXISTS source_url VARCHAR(500)",
+    "ALTER TABLE medicines ADD COLUMN IF NOT EXISTS remote_image_url VARCHAR(500)",
+    "ALTER TABLE pharmacy_profiles ALTER COLUMN license_number DROP NOT NULL",
+    "ALTER TABLE pharmacy_profiles ADD COLUMN IF NOT EXISTS license_scan_path VARCHAR(255)",
+    "ALTER TABLE pharmacy_profiles ADD COLUMN IF NOT EXISTS license_expires_on DATE",
+    "CREATE UNIQUE INDEX IF NOT EXISTS medicines_pharmacy_external_id"
+    " ON medicines (pharmacy_id, external_id)",
 ]
 
 

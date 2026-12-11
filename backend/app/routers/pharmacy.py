@@ -1,6 +1,7 @@
-from datetime import datetime
+from datetime import date, datetime
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -9,7 +10,12 @@ from app.constants import ORDER_STAGES
 from app.database import get_db
 from app.images import remove_image, replace_image
 from app.models import Medicine, Order, PharmacyProfile, User
-from app.prescriptions import prescription_response
+from app.prescriptions import (
+    delete_private_file,
+    licence_response,
+    prescription_response,
+    save_licence,
+)
 from app.schemas import (
     MedicineIn,
     MedicineOut,
@@ -75,6 +81,14 @@ def find_own_order(db, order_id, profile):
     return order
 
 
+def send_for_review(profile):
+    profile.approval_status = "pending"
+    profile.rejection_reason = None
+    profile.reviewer = None
+    profile.reviewed_at = None
+    profile.submitted_at = datetime.now()
+
+
 @router.get("/profile", response_model=PharmacyProfileOut)
 def read_profile(user: User = Depends(current_pharmacy)):
     return own_profile(user)
@@ -96,15 +110,41 @@ def save_profile(
     # A rejected pharmacy that fixes its details, or an approved one that changes what the
     # admin checked, goes back into the review queue
     if profile.approval_status == "rejected" or reviewed_change:
-        profile.approval_status = "pending"
-        profile.rejection_reason = None
-        profile.reviewer = None
-        profile.reviewed_at = None
-        profile.submitted_at = datetime.now()
+        send_for_review(profile)
 
     db.commit()
     db.refresh(profile)
     return profile
+
+
+# The admin team approves a pharmacy only after checking a scan of its drug sale licence
+@router.put("/licence", response_model=PharmacyProfileOut)
+def upload_licence(
+    scan: Annotated[UploadFile, File()],
+    expires_on: Annotated[date, Form()],
+    user: User = Depends(current_pharmacy),
+    db: Session = Depends(get_db),
+):
+    profile = own_profile(user)
+    if expires_on <= date.today():
+        raise HTTPException(
+            status_code=400,
+            detail="This licence has expired. Please upload your renewed licence",
+        )
+    old_path = profile.license_scan_path
+    profile.license_scan_path = save_licence(scan)
+    profile.license_expires_on = expires_on
+    # A new certificate is checked again, whether it fixes a rejection or renews a licence
+    send_for_review(profile)
+    db.commit()
+    delete_private_file(old_path)
+    db.refresh(profile)
+    return profile
+
+
+@router.get("/licence", response_class=FileResponse)
+def my_licence(user: User = Depends(current_pharmacy)):
+    return licence_response(own_profile(user))
 
 
 @router.get("/medicines", response_model=list[MedicineOut])

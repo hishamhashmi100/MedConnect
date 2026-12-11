@@ -11,6 +11,8 @@ SPECIALTIES = [
     "Gastroenterologist",
     "Eye Specialist",
     "Dentist",
+    "Urologist",
+    "Radiologist",
 ]
 
 # Common symptoms and the specialty that usually sees them first
@@ -31,6 +33,8 @@ SYMPTOMS = {
     "Stomach pain": "Gastroenterologist",
     "Blurred vision": "Eye Specialist",
     "Toothache": "Dentist",
+    "Urinary problems": "Urologist",
+    "Kidney stones": "Urologist",
 }
 
 # The platform runs in Karachi only for now, so every doctor profile is in this city
@@ -44,7 +48,7 @@ SLOT_LENGTHS = [15, 20, 30, 45, 60]
 # A medicine order moves through these stages in order, one at a time
 ORDER_STAGES = ["confirmed", "preparing", "out_for_delivery", "delivered"]
 
-# Prescriptions: photos or PDFs up to 5 MB
+# Prescriptions and licence certificates: photos or PDFs up to 5 MB
 PRESCRIPTION_MAX_BYTES = 5 * 1024 * 1024
 
 # Used by seed.py and the "Explore the patient demo" link

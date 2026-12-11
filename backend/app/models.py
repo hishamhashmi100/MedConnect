@@ -261,8 +261,9 @@ class PharmacyProfile(Base):
         ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False
     )
     pharmacy_name: Mapped[str] = mapped_column(String(150), nullable=False)
-    # Drug sale licence, checked by the admin
-    license_number: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
+    # Drug sale licence, checked by the admin. Empty for MOU partners, who didn't apply through
+    # sign up; they add it from their profile page, which sends it for review.
+    license_number: Mapped[str | None] = mapped_column(String(50), unique=True)
     city: Mapped[str] = mapped_column(String(50), default=CITY, nullable=False)
     area: Mapped[str] = mapped_column(String(100), nullable=False)
     address: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -273,6 +274,13 @@ class PharmacyProfile(Base):
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     reviewed_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    # Partner pharmacies with an online store: their stock is read from it (see partner_stock.py)
+    website: Mapped[str | None] = mapped_column(String(255))
+    last_synced_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    # Scan of the drug sale licence certificate, private like prescriptions. The admin opens
+    # it and checks the name, address and expiry date against what the pharmacy typed.
+    license_scan_path: Mapped[str | None] = mapped_column(String(255))
+    license_expires_on: Mapped[dt.date | None] = mapped_column(nullable=True)
 
     user: Mapped[User] = relationship(back_populates="pharmacy_profile", foreign_keys=[user_id])
     reviewer: Mapped[User | None] = relationship(foreign_keys=[reviewed_by])
@@ -290,12 +298,22 @@ class PharmacyProfile(Base):
     def avatar_url(self):
         return self.user.avatar_url
 
+    @property
+    def has_license_scan(self):
+        return self.license_scan_path is not None
+
+    @property
+    def license_expired(self):
+        return self.license_expires_on is not None and self.license_expires_on < dt.date.today()
+
 
 class Medicine(Base):
     __tablename__ = "medicines"
     __table_args__ = (
         CheckConstraint("price > 0", name="medicine_price_positive"),
         CheckConstraint("stock >= 0", name="medicine_stock_not_negative"),
+        # A product read from a pharmacy's website is stored once, and updated on each sync
+        Index("medicines_pharmacy_external_id", "pharmacy_id", "external_id", unique=True),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -310,12 +328,18 @@ class Medicine(Base):
     is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
     # Optional photo of the pack, relative to the images folder
     image_path: Mapped[str | None] = mapped_column(String(255))
+    # Set for medicines read from the pharmacy's website: the product's id there, its page
+    # and its photo. Medicines the pharmacy adds itself leave these empty.
+    external_id: Mapped[str | None] = mapped_column(String(100))
+    source_url: Mapped[str | None] = mapped_column(String(500))
+    remote_image_url: Mapped[str | None] = mapped_column(String(500))
 
     pharmacy: Mapped[PharmacyProfile] = relationship(back_populates="medicines")
 
     @property
     def image_url(self):
-        return image_url(self.image_path)
+        # A photo uploaded here wins over the one on the pharmacy's website
+        return image_url(self.image_path) or self.remote_image_url
 
 
 class CartItem(Base):

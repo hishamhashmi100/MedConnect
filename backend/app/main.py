@@ -1,4 +1,5 @@
-from contextlib import asynccontextmanager
+import asyncio
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -9,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import Base, add_new_columns, engine, get_db
 from app.images import MEDIA_URL, images_path
+from app.partner_stock import sync_forever
 from app.routers import (
     admin,
     appointments,
@@ -27,7 +29,13 @@ from app.routers import (
 async def lifespan(app):
     Base.metadata.create_all(bind=engine)
     add_new_columns()
+    # Keeps the stock of partner pharmacies in line with their websites
+    sync = asyncio.create_task(sync_forever()) if settings.partner_sync_minutes > 0 else None
     yield
+    if sync:
+        sync.cancel()
+        with suppress(asyncio.CancelledError):
+            await sync
 
 
 app = FastAPI(title="MedConnect PK API", lifespan=lifespan)

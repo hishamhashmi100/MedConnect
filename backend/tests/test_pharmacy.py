@@ -529,6 +529,9 @@ def test_admin_approves_and_rejects_pharmacies(client, db):
     assert [item["id"] for item in queue] == [pending.id]
     assert client.get("/api/admin/stats", headers=auth(admin)).json()["pending_pharmacies"] == 1
 
+    # The admin approves once the licence certificate is there to check
+    pending.license_scan_path = "licences/test.pdf"
+    db.commit()
     approved = client.post(
         f"/api/admin/pharmacies/{pending.id}/approve", headers=auth(admin)
     ).json()

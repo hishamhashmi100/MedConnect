@@ -208,7 +208,7 @@ function AdminHome() {
                 <th className="py-4 pr-4 font-medium">{isDoctors ? 'Doctor' : 'Pharmacy'}</th>
                 <th className="py-4 pr-4 font-medium">{isDoctors ? 'Specialty' : 'Location'}</th>
                 <th className="py-4 pr-4 font-medium">
-                  {isDoctors ? 'PMDC Reg. No.' : 'Licence No.'}
+                  {isDoctors ? 'PMDC Reg. No.' : 'Drug Sale Licence'}
                 </th>
                 <th className="py-4 pr-4 font-medium">Submitted</th>
                 <th className="py-4 pr-4 font-medium">Status</th>
@@ -229,6 +229,7 @@ function AdminHome() {
                   busyId={busyId}
                   onApprove={approve}
                   onReject={setRejecting}
+                  onError={setError}
                 />
               )}
               {isDoctors &&

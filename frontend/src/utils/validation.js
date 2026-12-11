@@ -203,13 +203,32 @@ export function deliveryErrors(form) {
   }
 }
 
-const PRESCRIPTION_TYPES = ['image/jpeg', 'image/png', 'application/pdf']
-const PRESCRIPTION_MAX_MB = 5
+// Prescriptions and licence certificates: photos or PDFs up to 5 MB
+const PRIVATE_FILE_TYPES = ['image/jpeg', 'image/png', 'application/pdf']
+const PRIVATE_FILE_MAX_MB = 5
+
+function checkPrivateFile(file, missing) {
+  if (!file) return missing
+  if (!PRIVATE_FILE_TYPES.includes(file.type) || file.size > PRIVATE_FILE_MAX_MB * 1024 * 1024) {
+    return `Please upload a JPG, PNG or PDF file up to ${PRIVATE_FILE_MAX_MB} MB.`
+  }
+  return ''
+}
 
 export function checkPrescription(file) {
-  if (!file) return 'Please upload your prescription.'
-  if (!PRESCRIPTION_TYPES.includes(file.type) || file.size > PRESCRIPTION_MAX_MB * 1024 * 1024) {
-    return `Please upload a JPG, PNG or PDF file up to ${PRESCRIPTION_MAX_MB} MB.`
-  }
+  return checkPrivateFile(file, 'Please upload your prescription.')
+}
+
+export function checkLicenceScan(file) {
+  return checkPrivateFile(file, 'Please choose a photo or scan of your licence certificate.')
+}
+
+// value is the "2028-03-12" text of a date input
+export function checkLicenceExpiry(value, today = new Date()) {
+  if (!value) return 'Please enter the expiry date printed on your licence.'
+  const [year, month, day] = value.split('-').map(Number)
+  const expires = new Date(year, month - 1, day)
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+  if (expires <= start) return 'This licence has expired. Please upload your renewed licence.'
   return ''
 }

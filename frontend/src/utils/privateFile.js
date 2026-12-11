@@ -1,9 +1,9 @@
 import client, { getErrorMessage } from '../api/client'
 
-// Prescriptions are private, so they are fetched with the login token and opened from memory
-// rather than from a public link. The tab is opened first, while the click still counts,
-// so the browser doesn't block it as a pop-up. Returns an error message, or '' on success.
-export async function openPrescription(url) {
+// Prescriptions and licence certificates are private, so they are fetched with the login
+// token and opened from memory rather than from a public link. The tab is opened first, while
+// the click still counts, so the browser doesn't block it as a pop-up. Returns an error message, or '' on success.
+export async function openPrivateFile(url) {
   const tab = window.open('', '_blank')
   try {
     const response = await client.get(url, { responseType: 'blob' })

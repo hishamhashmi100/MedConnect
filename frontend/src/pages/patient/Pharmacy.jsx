@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { FileText, ShoppingCart, Store } from 'lucide-react'
+import { ArrowLeft, ExternalLink, FileText, ShoppingCart, Store } from 'lucide-react'
 import client, { getErrorMessage } from '../../api/client'
 import Alert from '../../components/Alert'
 import ClearFiltersButton from '../../components/ClearFiltersButton'
 import ConfirmDialog from '../../components/ConfirmDialog'
+import Field from '../../components/Field'
 import QuantityStepper from '../../components/QuantityStepper'
 import SearchField from '../../components/SearchField'
 import SelectField from '../../components/SelectField'
-import { formatFee, itemCount } from '../../utils/format'
+import { formatFee, formatTimeAgo, itemCount } from '../../utils/format'
 import { mediaUrl } from '../../utils/media'
+import { updateParams } from '../../utils/urlParams'
 import { useAfterPause } from '../../utils/useAfterPause'
 
 const SORT_OPTIONS = [
@@ -20,6 +22,8 @@ const SORT_OPTIONS = [
 
 // Stock at or below this is shown on the card, so patients know to order soon
 const FEW_LEFT = 5
+// The API sends medicines in pages of this many; "Show more" asks for the next page
+const PAGE_SIZE = 60
 
 function withoutEmpty(values) {
   return Object.fromEntries(Object.entries(values).filter(([, value]) => value))
@@ -40,11 +44,12 @@ function MedicineCard({ medicine, inCart, onAdd }) {
 
   return (
     <div className="flex flex-col rounded-3xl border border-slate-200 bg-white p-6">
-      {/* Only medicines the pharmacy added a photo for show one */}
+      {/* Only medicines with a photo of the pack show one */}
       {medicine.image_url && (
         <img
           src={mediaUrl(medicine.image_url)}
           alt={medicine.name}
+          loading="lazy"
           className="mb-5 h-44 w-full rounded-2xl bg-page object-contain"
         />
       )}
@@ -60,6 +65,17 @@ function MedicineCard({ medicine, inCart, onAdd }) {
         <Store size={16} className="shrink-0" /> {medicine.pharmacy.pharmacy_name},{' '}
         {medicine.pharmacy.area}
       </p>
+      {/* Medicines read from the pharmacy's own online store link to the product there */}
+      {medicine.source_url && (
+        <a
+          href={medicine.source_url}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-1 flex w-fit items-center gap-1.5 text-sm font-medium text-primary hover:text-primary-dark"
+        >
+          See it on their website <ExternalLink size={13} />
+        </a>
+      )}
       <div className="mt-auto flex flex-wrap items-end justify-between gap-4 pt-5">
         <div>
           <p className="text-2xl font-bold text-primary-dark">{formatFee(medicine.price)}</p>
@@ -101,7 +117,11 @@ function MedicineCard({ medicine, inCart, onAdd }) {
 function Pharmacy() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [text, setText] = useState(searchParams.get('q') || '')
+  const [minText, setMinText] = useState(searchParams.get('min_price') || '')
+  const [maxText, setMaxText] = useState(searchParams.get('max_price') || '')
   const [medicines, setMedicines] = useState([])
+  const [hasMore, setHasMore] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [pharmacies, setPharmacies] = useState([])
   const [cart, setCart] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -114,9 +134,26 @@ function Pharmacy() {
 
   const q = searchParams.get('q') || ''
   const pharmacyId = searchParams.get('pharmacy_id') || ''
+  const minPrice = searchParams.get('min_price') || ''
+  const maxPrice = searchParams.get('max_price') || ''
+  const prescription = searchParams.get('prescription') || ''
   const sort = searchParams.get('sort') || 'name'
-  // Results follow the search box as the patient types, after a short pause
+  const filters = withoutEmpty({
+    q,
+    pharmacy_id: pharmacyId,
+    min_price: minPrice,
+    max_price: maxPrice,
+    prescription,
+    sort,
+  })
+  // A plain string, so the list is only fetched again when a filter really changes
+  const filterKey = JSON.stringify(filters)
+  const chosenPharmacy = pharmacies.find((pharmacy) => String(pharmacy.id) === pharmacyId)
+
+  // Results follow the search box and the price boxes as the patient types, after a short
+  // pause. Each has its own timer, so typing in one doesn't cancel the other.
   const [afterPause, cancelPause] = useAfterPause()
+  const [afterPricePause, cancelPricePause] = useAfterPause(500)
 
   useEffect(() => {
     Promise.all([client.get('/pharmacies'), client.get('/cart')])
@@ -130,9 +167,12 @@ function Pharmacy() {
   useEffect(() => {
     let ignore = false
     client
-      .get('/medicines', { params: withoutEmpty({ q, pharmacy_id: pharmacyId, sort }) })
+      .get('/medicines', { params: JSON.parse(filterKey) })
       .then((response) => {
-        if (!ignore) setMedicines(response.data)
+        if (!ignore) {
+          setMedicines(response.data)
+          setHasMore(response.data.length === PAGE_SIZE)
+        }
       })
       .catch((err) => {
         if (!ignore) setError(getErrorMessage(err))
@@ -144,47 +184,78 @@ function Pharmacy() {
     return () => {
       ignore = true
     }
-  }, [q, pharmacyId, sort])
+  }, [filterKey])
 
-  function setParam(field, value) {
-    setSearchParams(withoutEmpty({ q, pharmacy_id: pharmacyId, sort, [field]: value }))
+  async function loadMore() {
+    setLoadingMore(true)
+    try {
+      const response = await client.get('/medicines', {
+        params: { ...filters, offset: medicines.length },
+      })
+      setMedicines((current) => [...current, ...response.data])
+      setHasMore(response.data.length === PAGE_SIZE)
+    } catch (err) {
+      setError(getErrorMessage(err))
+    } finally {
+      setLoadingMore(false)
+    }
   }
 
-  function searchFor(value) {
+  // Changes one value in the URL and keeps the others
+  function setParam(field, value, options) {
     setError('')
-    // Read from the current URL, so a filter picked while typing is kept. Replaced rather
-    // than added, so Back doesn't step through every letter typed.
-    setSearchParams(
-      (current) => {
-        const next = new URLSearchParams(current)
-        if (value) next.set('q', value)
-        else next.delete('q')
-        return next
-      },
-      { replace: true },
-    )
+    updateParams(setSearchParams, { [field]: value }, options)
   }
 
   function handleTyping(value) {
     setText(value)
-    afterPause(() => searchFor(value.trim()))
+    // Replaced rather than added, so Back doesn't step through every letter typed
+    afterPause(() => setParam('q', value.trim(), { replace: true }))
+  }
+
+  function handlePrice(field, value) {
+    // Whole rupees only
+    const digits = value.replace(/\D/g, '').slice(0, 6)
+    const min = field === 'min_price' ? digits : minText
+    const max = field === 'max_price' ? digits : maxText
+    setMinText(min)
+    setMaxText(max)
+    // Both boxes share one pause, so both values are sent together. A range with the lowest
+    // price above the highest isn't sent; the box shows what to fix instead.
+    afterPricePause(() => {
+      if (min && max && Number(min) > Number(max)) return
+      setError('')
+      updateParams(setSearchParams, { min_price: min, max_price: max }, { replace: true })
+    })
   }
 
   function clearFilters() {
     cancelPause()
+    cancelPricePause()
     setError('')
     setText('')
+    setMinText('')
+    setMaxText('')
     setSearchParams({})
   }
-
-  const anyFilter = text.trim() !== '' || q !== '' || pharmacyId !== '' || sort !== 'name'
 
   function handleSearch(event) {
     // Enter searches straight away instead of waiting for the pause
     event.preventDefault()
     cancelPause()
-    searchFor(text.trim())
+    setParam('q', text.trim(), { replace: true })
   }
+
+  const anyFilter =
+    text.trim() !== '' ||
+    minText !== '' ||
+    maxText !== '' ||
+    Object.keys(filters).some((field) => field !== 'sort') ||
+    sort !== 'name'
+  const priceError =
+    minText && maxText && Number(minText) > Number(maxText)
+      ? 'The lowest price is more than the highest'
+      : ''
 
   // Returns true when the medicine went into the cart
   async function addToCart(medicine, quantity) {
@@ -233,6 +304,13 @@ function Pharmacy() {
     return cart?.items.find((item) => item.medicine.id === medicine.id)?.quantity ?? 0
   }
 
+  let subtitle = 'From admin-approved pharmacies in Karachi, delivered to your door.'
+  if (chosenPharmacy) {
+    subtitle = chosenPharmacy.last_synced_at
+      ? `${chosenPharmacy.address} · stock updated ${formatTimeAgo(chosenPharmacy.last_synced_at)}`
+      : chosenPharmacy.address
+  }
+
   return (
     <div className="space-y-8">
       <form
@@ -270,6 +348,32 @@ function Pharmacy() {
             ))}
           </SelectField>
         </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_2fr]">
+          <Field
+            label="Lowest price (Rs.)"
+            inputMode="numeric"
+            value={minText}
+            onChange={(event) => handlePrice('min_price', event.target.value)}
+            placeholder="Any"
+            error={priceError}
+          />
+          <Field
+            label="Highest price (Rs.)"
+            inputMode="numeric"
+            value={maxText}
+            onChange={(event) => handlePrice('max_price', event.target.value)}
+            placeholder="Any"
+          />
+          <SelectField
+            label="Prescription"
+            value={prescription}
+            onChange={(event) => setParam('prescription', event.target.value)}
+          >
+            <option value="">All medicines</option>
+            <option value="not_needed">No prescription needed</option>
+            <option value="needed">Prescription needed</option>
+          </SelectField>
+        </div>
         {anyFilter && (
           <div className="flex justify-end">
             <ClearFiltersButton onClick={clearFilters} />
@@ -283,11 +387,15 @@ function Pharmacy() {
             Cash on delivery
           </p>
           <h1 className="mt-2 text-3xl font-bold tracking-tight text-primary-dark sm:text-4xl">
-            Order medicines
+            {chosenPharmacy ? chosenPharmacy.pharmacy_name : 'Order medicines'}
           </h1>
-          <p className="mt-3 text-lg text-slate-500">
-            From admin-approved pharmacies in Karachi, delivered to your door.
-          </p>
+          <p className="mt-3 text-lg text-slate-500">{subtitle}</p>
+          <Link
+            to="/pharmacies"
+            className="mt-3 inline-flex items-center gap-2 font-semibold text-primary hover:text-primary-dark"
+          >
+            <ArrowLeft size={16} /> {chosenPharmacy ? 'All pharmacies' : 'Browse by pharmacy'}
+          </Link>
         </div>
         {cart && cart.items.length > 0 && (
           <Link
@@ -316,8 +424,8 @@ function Pharmacy() {
         <>
           {medicines.length === 0 && (
             <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center text-slate-500">
-              {q
-                ? `No medicines match "${q}". Try another name or pharmacy.`
+              {anyFilter
+                ? 'No medicines match these filters. Try another name, price or pharmacy.'
                 : 'No medicines are available right now.'}
             </div>
           )}
@@ -331,6 +439,18 @@ function Pharmacy() {
               />
             ))}
           </div>
+          {hasMore && (
+            <div className="flex justify-center">
+              <button
+                type="button"
+                onClick={loadMore}
+                disabled={loadingMore}
+                className="rounded-2xl border border-primary/30 bg-white px-8 py-3 font-semibold text-primary-dark hover:bg-mint disabled:opacity-60"
+              >
+                {loadingMore ? 'Loading...' : 'Show more medicines'}
+              </button>
+            </div>
+          )}
         </>
       )}
 

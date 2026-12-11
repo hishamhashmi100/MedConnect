@@ -24,6 +24,10 @@ class Settings(BaseSettings):
     # Turns on the one-click "Explore the patient demo" login
     demo_mode: bool = False
 
+    # How often the stock of partner pharmacies is read from their websites, in minutes.
+    # 0 turns the background sync off (python sync_stock.py still works).
+    partner_sync_minutes: int = 60
+
     # Where uploaded prescriptions are kept. Relative paths are inside the backend folder.
     upload_dir: Path = Path("uploads")
 

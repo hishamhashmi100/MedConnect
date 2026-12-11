@@ -309,7 +309,11 @@ function MedicineRow({ medicine, onChange }) {
   )
 }
 
+// Partner pharmacies can have thousands of medicines, so the table grows in steps
+const ROWS_PER_STEP = 50
+
 function Medicines() {
+  const [rowLimit, setRowLimit] = useState(ROWS_PER_STEP)
   const [medicines, setMedicines] = useState([])
   const [profile, setProfile] = useState(null)
   const [query, setQuery] = useState('')
@@ -375,7 +379,10 @@ function Medicines() {
             <Search size={18} className="text-slate-400" />
             <input
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => {
+                setQuery(event.target.value)
+                setRowLimit(ROWS_PER_STEP)
+              }}
               placeholder="Find in your catalogue"
               aria-label="Find in your catalogue"
               className="w-full bg-transparent outline-none placeholder:text-slate-400"
@@ -405,12 +412,26 @@ function Medicines() {
                   </td>
                 </tr>
               )}
-              {shown.map((medicine) => (
+              {shown.slice(0, rowLimit).map((medicine) => (
                 <MedicineRow key={medicine.id} medicine={medicine} onChange={replace} />
               ))}
             </tbody>
           </table>
         </div>
+        {shown.length > rowLimit && (
+          <div className="mt-6 flex flex-col items-center gap-2">
+            <p className="text-sm text-slate-500">
+              Showing {rowLimit} of {shown.length}
+            </p>
+            <button
+              type="button"
+              onClick={() => setRowLimit((limit) => limit + ROWS_PER_STEP)}
+              className="rounded-2xl border border-slate-200 px-5 py-2.5 font-semibold text-primary-dark hover:border-primary"
+            >
+              Show more medicines
+            </button>
+          </div>
+        )}
       </section>
     </div>
   )

@@ -44,7 +44,7 @@ function PharmacyProfile() {
   // The admin checked the name and licence, so changing them means a new review
   const changesReviewedDetails =
     profile?.approval_status === 'approved' &&
-    (form.license_number.trim().toUpperCase() !== profile.license_number ||
+    (form.license_number.trim().toUpperCase() !== (profile.license_number ?? '') ||
       form.pharmacy_name.trim() !== profile.pharmacy_name)
 
   async function handleSubmit(event) {

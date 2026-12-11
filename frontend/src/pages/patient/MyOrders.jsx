@@ -8,7 +8,7 @@ import OrderProgress from '../../components/OrderProgress'
 import PageHeading from '../../components/PageHeading'
 import StatusBadge from '../../components/StatusBadge'
 import { formatDateTime, formatFee, itemCount, orderAddress } from '../../utils/format'
-import { openPrescription } from '../../utils/prescription'
+import { openPrivateFile } from '../../utils/privateFile'
 
 const TABS = [
   { value: 'current', label: 'Current' },
@@ -122,7 +122,7 @@ function MyOrders() {
   }, [])
 
   async function viewPrescription(order) {
-    setError(await openPrescription(`/orders/${order.id}/prescription`))
+    setError(await openPrivateFile(`/orders/${order.id}/prescription`))
   }
 
   const current = orders.filter((order) => order.status !== 'delivered')
